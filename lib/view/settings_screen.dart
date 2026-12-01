@@ -38,7 +38,7 @@ class SettingsScreen extends StatefulWidget {
 
 class SettingsScreenState extends State<SettingsScreen> {
   String selectedLanguage = 'en';
-  final List<String> languages = ['en', 'hi', 'it', 'ru'];
+  final List<String> languages = ['en', 'hi', 'it', 'ru', 'bn'];
 
   late BadgeScanMode _scanMode;
   late List<TextEditingController> _controllers;
@@ -407,6 +407,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                     DropdownMenuItem(value: 'hi', child: Text(l10n.hindi)),
                     DropdownMenuItem(value: 'it', child: Text(l10n.italian)),
                     DropdownMenuItem(value: 'ru', child: Text(l10n.russian)),
+                    DropdownMenuItem(value: 'bn', child: Text(l10n.bengali)),
                   ],
                   onChanged: (value) {
                     if (value != null) {
