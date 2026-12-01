@@ -20,7 +20,7 @@ version: 1.0.0+1
 
 environment:
   sdk: '>=3.3.4 <4.0.0'
-  flutter: '3.50.0'
+  flutter: '3.50.1'
 
 # Dependencies specify other packages that your package needs in order to work.
 # To automatically upgrade your package dependencies to the latest versions
@@ -41,12 +41,12 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^2.0.0
   provider: ^6.1.5
-  universal_ble: ^3.3.0
-  hid_tool: ^0.1.4
+  universal_ble: ^3.4.2
+  hid_tool: ^0.1.7
   permission_handler: ^12.0.3
   logger: ^2.8.0
   image_picker: ^1.2.4
-  flutter_svg: ^2.4.0
+  flutter_svg: ^2.5.1
   get_it: ^9.3.0
   flutter_screenutil: ^5.9.3
   extended_text_field: ^17.0.0
@@ -54,7 +54,7 @@ dependencies:
   uuid: ^4.6.0
   go_router: ^18.1.4
   share_plus: ^13.3.1
-  file_picker: ^13.3.3
+  file_picker: ^13.4.1
   google_fonts: ^9.0.0
   url_launcher: ^6.3.3
   image: ^4.12.0
