@@ -20,7 +20,7 @@
   "postAttachCommand": [
     "bash",
     "-c",
-    "sudo chmod 0666 /dev/bus/usb/*/* && flutter pub get"
+    "sudo find /dev/bus/usb -mindepth 2 -maxdepth 2 -type c -exec chmod 0666 {} + && flutter pub get"
   ],
   "customizations": {
     "vscode": {
