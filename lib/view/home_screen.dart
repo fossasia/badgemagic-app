@@ -939,9 +939,12 @@ class _HomeScreenState extends State<HomeScreen>
         speedDialProvider.getOuterValue(),
       );
       if (generatedData == null || generatedData.isEmpty) {
-        ToastUtils().showErrorToast(l10n.couldNotGenerateAnimationData);
+        ToastUtils().showToast(l10n.couldNotGenerateAnimationData);
         return;
       }
+    } else if (inlineImageController.text.trim().isEmpty) {
+      ToastUtils().showToast(l10n.pleaseEnterMessage);
+      return;
     } else {
       generatedData = await animationProvider.generateLegacyPayload(
         text: inlineImageController.text,
@@ -952,7 +955,7 @@ class _HomeScreenState extends State<HomeScreen>
         badgeData: badgeData,
       );
       if (generatedData == null || generatedData.isEmpty) {
-        ToastUtils().showErrorToast(l10n.pleaseEnterMessage);
+        ToastUtils().showToast(l10n.couldNotGenerateAnimationData);
         return;
       }
     }
@@ -970,7 +973,7 @@ class _HomeScreenState extends State<HomeScreen>
       }
 
       if (!connected) {
-        ToastUtils().showErrorToast(l10n.noUsbBadgeFound);
+        ToastUtils().showToast(l10n.noUsbBadgeFound);
         return;
       }
 
@@ -978,11 +981,11 @@ class _HomeScreenState extends State<HomeScreen>
       if (success) {
         ToastUtils().showToast(l10n.usbTransferSuccess);
       } else {
-        ToastUtils().showErrorToast(l10n.usbTransferFailed);
+        ToastUtils().showToast(l10n.usbTransferFailed);
       }
     } catch (e) {
       debugPrint("Error USB: $e");
-      ToastUtils().showErrorToast(l10n.usbTransferError);
+      ToastUtils().showToast(l10n.usbTransferError);
     }
   }
 
