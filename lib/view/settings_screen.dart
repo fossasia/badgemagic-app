@@ -11,7 +11,6 @@ import 'package:badgemagic/view/widgets/common_scaffold_widget.dart';
 import 'package:badgemagic/view/widgets/setting_option.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -51,7 +50,6 @@ class SettingsScreenState extends State<SettingsScreen> {
   final l10n = GetIt.instance.get<LocalizationService>().l10n;
   bool _isSecureConnectionEnabled = false;
   double _flashProgress = 0.0;
-  bool _foregroundTaskInitialized = false;
   bool _testerBleMode = false;
   bool _developerMode = false;
 
@@ -82,30 +80,6 @@ class SettingsScreenState extends State<SettingsScreen> {
     _loadDeveloperSettings();
     _loadHardwareVariant();
     initAutocheckFirmwareUpdate();
-    _initForegroundTask();
-  }
-
-  void _initForegroundTask() {
-    if (_foregroundTaskInitialized ||
-        Platform.isLinux ||
-        Platform.isMacOS ||
-        Platform.isWindows) return;
-    FlutterForegroundTask.init(
-      androidNotificationOptions: AndroidNotificationOptions(
-        channelId: 'ota_update_channel',
-        channelName: 'Firmware update',
-        channelDescription: 'Badge firmware update in progress',
-        onlyAlertOnce: true,
-      ),
-      iosNotificationOptions: const IOSNotificationOptions(),
-      foregroundTaskOptions: ForegroundTaskOptions(
-        eventAction: ForegroundTaskEventAction.nothing(),
-        autoRunOnBoot: false,
-        allowWakeLock: true,
-        allowWifiLock: false,
-      ),
-    );
-    _foregroundTaskInitialized = true;
   }
 
   Future<void> _loadHardwareVariant() async {
@@ -900,10 +874,6 @@ class SettingsScreenState extends State<SettingsScreen> {
       }
     });
     try {
-      if (Platform.isAndroid || Platform.isIOS) {
-        await _startForegroundService();
-      }
-
       final device = await scanForBadge(
         mode: _scanMode,
         allowedNames: _controllers.map((c) => c.text.trim()).toList(),
@@ -957,13 +927,6 @@ class SettingsScreenState extends State<SettingsScreen> {
           if (mounted) {
             setState(() => _flashProgress = progress);
           }
-          if (Platform.isAndroid || Platform.isIOS) {
-            final pct = (progress * 100).toInt();
-            FlutterForegroundTask.updateService(
-              notificationTitle: l10n.firmwareUpdate,
-              notificationText: l10n.writingInProgress(pct.toString()),
-            );
-          }
         },
       );
 
@@ -980,9 +943,6 @@ class SettingsScreenState extends State<SettingsScreen> {
     } finally {
       if (mounted) {
         setState(() => _isFlashingFirmware = false);
-      }
-      if (Platform.isAndroid || Platform.isIOS) {
-        await _stopForegroundService();
       }
     }
   }
@@ -1052,24 +1012,5 @@ class SettingsScreenState extends State<SettingsScreen> {
     }
 
     return completer.future;
-  }
-
-  Future<void> _startForegroundService() async {
-    final notificationPermission =
-        await FlutterForegroundTask.checkNotificationPermission();
-    if (notificationPermission != NotificationPermission.granted) {
-      await FlutterForegroundTask.requestNotificationPermission();
-    }
-
-    _initForegroundTask();
-
-    await FlutterForegroundTask.startService(
-      notificationTitle: l10n.firmwareUpdate,
-      notificationText: l10n.preparing,
-    );
-  }
-
-  Future<void> _stopForegroundService() async {
-    await FlutterForegroundTask.stopService();
   }
 }
