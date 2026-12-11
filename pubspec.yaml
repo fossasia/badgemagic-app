@@ -43,7 +43,7 @@ dependencies:
   provider: ^6.1.5
   universal_ble: ^3.4.2
   hid_tool: ^0.1.7
-  permission_handler: ^12.0.3
+  permission_handler: ^13.1.1
   logger: ^2.8.0
   image_picker: ^1.2.4
   flutter_svg: ^2.5.1

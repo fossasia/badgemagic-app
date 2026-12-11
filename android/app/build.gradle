@@ -27,7 +27,7 @@ def LOCAL_KEY_PRESENT = project.hasProperty('SIGNING_KEY_FILE') && rootProject.f
 
 android {
     namespace "org.fossasia.badgemagic"
-    compileSdk flutter.compileSdkVersion
+    compileSdk Math.max(flutter.compileSdkVersion, 37)
     ndkVersion "28.2.13676358"
 
     compileOptions {
