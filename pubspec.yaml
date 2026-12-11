@@ -62,7 +62,7 @@ dependencies:
   flutter_foreground_task: ^11.0.3
   mobile_scanner: ^7.5.0
   crop_your_image: ^2.0.1
-  material_ui: 1.12.0
+  material_ui: 1.13.0
   http: any
   cupertino_ui: 1.1.8
 dev_dependencies:
