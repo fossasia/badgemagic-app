@@ -145,7 +145,7 @@ class SaveBadgeDialog extends StatelessWidget {
                           actions: [
                             TextButton(
                               onPressed: () => Navigator.pop(context, 'rename'),
-                              child: Text(l10n.cancel),
+                              child: Text(l10n.rename),
                             ),
                             TextButton(
                               onPressed: () => Navigator.pop(context, 'update'),
@@ -201,7 +201,7 @@ class SaveBadgeDialog extends StatelessWidget {
                           actions: [
                             TextButton(
                               onPressed: () => Navigator.pop(context, 'rename'),
-                              child: Text(l10n.cancel),
+                              child: Text(l10n.rename),
                             ),
                             TextButton(
                               onPressed: () => Navigator.pop(context, 'update'),
@@ -265,7 +265,7 @@ class SaveBadgeDialog extends StatelessWidget {
                     }
                   },
                   child: Text(
-                    'Save',
+                    l10n.save,
                     style: const TextStyle(color: colorError),
                   ),
                 ),
