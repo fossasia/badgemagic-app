@@ -63,7 +63,7 @@ dependencies:
   mobile_scanner: ^7.5.0
   crop_your_image: ^2.0.1
   material_ui: 1.13.0
-  http: any
+  http: 1.7.0
   cupertino_ui: 1.1.8
 dev_dependencies:
   flutter_test:
