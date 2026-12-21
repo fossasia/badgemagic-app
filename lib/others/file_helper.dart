@@ -444,6 +444,7 @@ class FileHelper {
   Future<String> _uniqueBadgeFilename(String baseName) async {
     final directory = await getApplicationDocumentsDirectory();
     final cleanBaseName = baseName
+        .trim()
         .replaceAll(RegExp(r'\.json$', caseSensitive: false), '')
         .trim();
     final effectiveName =
