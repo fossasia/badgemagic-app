@@ -321,5 +321,15 @@
     }
   },
   "noBadgeConnectedViaUsb": "No badge connected via USB.",
-  "usbDataTransmissionError": "USB data transmission error."
+  "usbDataTransmissionError": "USB data transmission error.",
+  "badgeBrightness": "Badge brightness",
+  "badgeBrightnessDescription": "Lower brightness saves battery. It applies the next time you transfer to the badge.",
+  "brightnessPercent": "{percent}%",
+  "@brightnessPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  }
 }
