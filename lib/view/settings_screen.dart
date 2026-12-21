@@ -21,6 +21,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../communication/connect_state.dart';
 import '../models/badge_brightness.dart';
 import '../models/hardware_variant.dart';
+import '../others/app_logger.dart';
 import '../others/byte_array_utils.dart';
 import '../others/globals.dart';
 import '../others/localization_service.dart';
@@ -73,6 +74,7 @@ class SettingsScreenState extends State<SettingsScreen> {
 
   HardwareVariant? _selectedHardwareVariant;
   BadgeBrightness _brightness = BadgeBrightness.full;
+  bool _brightnessSelected = false;
 
   static const _hardwareVariantKey = 'firmware_hardware_variant';
 
@@ -123,8 +125,21 @@ class SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _loadBrightness() async {
     final brightness = await BadgeBrightnessStorage.load();
-    if (!mounted) return;
+    // Do not overwrite a level chosen while the saved one was loading.
+    if (!mounted || _brightnessSelected) return;
     setState(() => _brightness = brightness);
+  }
+
+  Future<void> _selectBrightness(BadgeBrightness brightness) async {
+    _brightnessSelected = true;
+    setState(() => _brightness = brightness);
+    try {
+      await BadgeBrightnessStorage.save(brightness);
+    } catch (e) {
+      logger.w('$e');
+      if (!mounted) return;
+      ToastUtils().showToast(l10n.brightnessSaveError);
+    }
   }
 
   Future<void> _saveHardwareVariant(HardwareVariant variant) async {
@@ -454,8 +469,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                   }).toList(),
                   onChanged: (value) {
                     if (value == null) return;
-                    setState(() => _brightness = value);
-                    BadgeBrightnessStorage.save(value);
+                    _selectBrightness(value);
                   },
                   decoration: const InputDecoration(
                     border: OutlineInputBorder(),

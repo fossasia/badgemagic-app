@@ -324,6 +324,7 @@
   "usbDataTransmissionError": "USB data transmission error.",
   "badgeBrightness": "Badge brightness",
   "badgeBrightnessDescription": "Lower brightness saves battery. It applies the next time you transfer to the badge.",
+  "brightnessSaveError": "Could not save the brightness. It will be reset when the app restarts.",
   "brightnessPercent": "{percent}%",
   "@brightnessPercent": {
     "placeholders": {
