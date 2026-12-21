@@ -8,9 +8,11 @@ import 'package:badgemagic/others/image_utils.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class InlineImageProvider extends ChangeNotifier {
   Future<void> reloadSavedBadgeCache() async {
+    if (kIsWeb) return;
     final directory = await getApplicationDocumentsDirectory();
     final files = directory.listSync();
     final badgeFiles = files

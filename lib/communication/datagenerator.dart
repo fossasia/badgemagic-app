@@ -12,13 +12,14 @@ import 'package:get_it/get_it.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog_controller.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 Future<bool> checkAdapterState() async {
   final adapterState = await UniversalBle.getBluetoothAvailabilityState();
   final l10n = GetIt.instance.get<LocalizationService>().l10n;
   final bleDialogController = GetIt.instance<BleDialogController>();
 
-  if (Platform.isAndroid) {
+  if (!kIsWeb && Platform.isAndroid) {
     PermissionStatus connectStatus = await Permission.bluetoothConnect.status;
 
     if (!connectStatus.isGranted) {

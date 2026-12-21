@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'dart:io';
 import 'package:get_it/get_it.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class BMDrawer extends StatefulWidget {
   final int selectedIndex;
@@ -127,7 +128,7 @@ class _BMDrawerState extends State<BMDrawer> {
             icon: Icons.star,
             title: l10n.rateUs,
             routeName: '/rateUs',
-            externalLink: Platform.isIOS
+            externalLink: !kIsWeb && Platform.isIOS
                 ? 'https://apps.apple.com/us/app/badge-magic/id6740176888?action=write-review'
                 : 'https://play.google.com/store/apps/details?id=org.fossasia.badgemagic',
           ),
