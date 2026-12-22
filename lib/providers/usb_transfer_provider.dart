@@ -88,7 +88,7 @@ class UsbTransferProvider with ChangeNotifier {
           vendorId: _badgeVendorId, productId: _badgeProductId);
 
       if (availableDevices.isEmpty) {
-        if (!silent) ToastUtils().showErrorToast(_l10n.noUsbHidDeviceDetected);
+        if (!silent) ToastUtils().showToast(_l10n.noUsbHidDeviceDetected);
         return false;
       }
 
@@ -96,7 +96,7 @@ class UsbTransferProvider with ChangeNotifier {
       await targetDevice.open();
 
       if (!targetDevice.isOpen) {
-        if (!silent) ToastUtils().showErrorToast(_l10n.errorOpeningHidDevice);
+        if (!silent) ToastUtils().showToast(_l10n.errorOpeningHidDevice);
         return false;
       }
 
@@ -110,7 +110,7 @@ class UsbTransferProvider with ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint("HID connection error: $e");
-      if (!silent) ToastUtils().showErrorToast(_l10n.hidConnectionError('$e'));
+      if (!silent) ToastUtils().showToast(_l10n.hidConnectionError('$e'));
       await disconnectUsb();
       return false;
     }
@@ -118,7 +118,7 @@ class UsbTransferProvider with ChangeNotifier {
 
   Future<bool> writeBytes(List<int> bytes, {bool silent = false}) async {
     if (!isConnected) {
-      if (!silent) ToastUtils().showErrorToast(_l10n.noBadgeConnectedViaUsb);
+      if (!silent) ToastUtils().showToast(_l10n.noBadgeConnectedViaUsb);
       return false;
     }
 
@@ -153,7 +153,7 @@ class UsbTransferProvider with ChangeNotifier {
       return true;
     } catch (e) {
       debugPrint("Error writing data: $e");
-      if (!silent) ToastUtils().showErrorToast(_l10n.usbDataTransmissionError);
+      if (!silent) ToastUtils().showToast(_l10n.usbDataTransmissionError);
       return false;
     }
   }
