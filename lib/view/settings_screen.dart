@@ -19,7 +19,9 @@ import 'package:universal_ble/universal_ble.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../communication/connect_state.dart';
+import '../models/badge_brightness.dart';
 import '../models/hardware_variant.dart';
+import '../others/app_logger.dart';
 import '../others/byte_array_utils.dart';
 import '../others/globals.dart';
 import '../others/localization_service.dart';
@@ -28,6 +30,7 @@ import '../providers/badge_scan_provider.dart';
 import '../providers/firmware_update_usb.dart';
 import '../providers/firmware_update_ble.dart';
 import '../providers/usb_transfer_provider.dart';
+import '../storage/badge_brightness_storage.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -70,6 +73,8 @@ class SettingsScreenState extends State<SettingsScreen> {
   String _flashStatusText = '';
 
   HardwareVariant? _selectedHardwareVariant;
+  BadgeBrightness _brightness = BadgeBrightness.full;
+  bool _brightnessSelected = false;
 
   static const _hardwareVariantKey = 'firmware_hardware_variant';
 
@@ -81,6 +86,7 @@ class SettingsScreenState extends State<SettingsScreen> {
     _loadUsbSetting();
     _loadDeveloperSettings();
     _loadHardwareVariant();
+    _loadBrightness();
     initAutocheckFirmwareUpdate();
     _initForegroundTask();
   }
@@ -115,6 +121,25 @@ class SettingsScreenState extends State<SettingsScreen> {
       _selectedHardwareVariant =
           HardwareVariantX.fromName(prefs.getString(_hardwareVariantKey));
     });
+  }
+
+  Future<void> _loadBrightness() async {
+    final brightness = await BadgeBrightnessStorage.load();
+    // Do not overwrite a level chosen while the saved one was loading.
+    if (!mounted || _brightnessSelected) return;
+    setState(() => _brightness = brightness);
+  }
+
+  Future<void> _selectBrightness(BadgeBrightness brightness) async {
+    _brightnessSelected = true;
+    setState(() => _brightness = brightness);
+    try {
+      await BadgeBrightnessStorage.save(brightness);
+    } catch (e) {
+      logger.w('$e');
+      if (!mounted) return;
+      ToastUtils().showToast(l10n.brightnessSaveError);
+    }
   }
 
   Future<void> _saveHardwareVariant(HardwareVariant variant) async {
@@ -418,6 +443,34 @@ class SettingsScreenState extends State<SettingsScreen> {
                           .get<LocalizationService>()
                           .saveLocale(newLocale);
                     }
+                  },
+                  decoration: const InputDecoration(
+                    border: OutlineInputBorder(),
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  l10n.badgeBrightness,
+                  style: const TextStyle(
+                      fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 4),
+                Text(l10n.badgeBrightnessDescription),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<BadgeBrightness>(
+                  key: ValueKey(_brightness),
+                  initialValue: _brightness,
+                  items: BadgeBrightness.values.map((level) {
+                    return DropdownMenuItem(
+                      value: level,
+                      child: Text(l10n.brightnessPercent(level.percent)),
+                    );
+                  }).toList(),
+                  onChanged: (value) {
+                    if (value == null) return;
+                    _selectBrightness(value);
                   },
                   decoration: const InputDecoration(
                     border: OutlineInputBorder(),
