@@ -77,6 +77,12 @@ class _DrawBadgeState extends State<DrawBadge> {
   }
 
   Future<void> _saveBadge(FileHelper fileHelper) async {
+    if (kIsWeb) {
+      ToastUtils().showErrorToast(
+        'Saving cliparts locally is not supported on Web yet.',
+      );
+      return;
+    }
     List<List<int>> badgeGrid = drawToggle
         .getDrawViewGrid()
         .map((e) => e.map((e) => e ? 1 : 0).toList())

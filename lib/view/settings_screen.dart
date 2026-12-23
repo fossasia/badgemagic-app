@@ -1019,7 +1019,7 @@ class SettingsScreenState extends State<SettingsScreen> {
 
     subscription = UniversalBle.scanStream.listen(
       (device) async {
-        final matchesUuid = device.services.contains(serviceUuid);
+        final matchesUuid = kIsWeb || device.services.contains(serviceUuid);
         final deviceName = (device.name ?? "").trim().toLowerCase();
         final matchesName =
             mode == BadgeScanMode.any || normalizedNames.contains(deviceName);
@@ -1039,17 +1039,18 @@ class SettingsScreenState extends State<SettingsScreen> {
       },
     );
 
-    timeoutTimer = Timer(const Duration(seconds: 10), () async {
-      await cleanup();
-      if (!completer.isCompleted) {
-        completer.complete(null);
-      }
-    });
-
     try {
       await UniversalBle.startScan(
         scanFilter: ScanFilter(withServices: [serviceUuid]),
       );
+      if (!completer.isCompleted) {
+        timeoutTimer = Timer(const Duration(seconds: 10), () async {
+          await cleanup();
+          if (!completer.isCompleted) {
+            completer.complete(null);
+          }
+        });
+      }
     } catch (e) {
       await cleanup();
       if (!completer.isCompleted) {

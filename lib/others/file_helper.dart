@@ -266,10 +266,7 @@ class FileHelper {
   }
 
   Future<void> getBadgeDataFiles() async {
-    if (kIsWeb) {
-      imageCacheProvider.savedBadgeCache = [];
-      return;
-    }
+    if (kIsWeb) return;
 
     final directory = await getApplicationDocumentsDirectory();
     final List<FileSystemEntity> files = directory.listSync();
