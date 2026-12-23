@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 
 import 'package:flutter/services.dart';
 import 'package:universal_ble/universal_ble.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../others/byte_array_utils.dart';
 
@@ -55,7 +56,7 @@ class FirmwareUpdateService {
   // ============================================================
 
   Future<ActiveSlot> queryActiveSlot(String deviceId) async {
-    final ActiveSlot result = Platform.isLinux
+    final ActiveSlot result = !kIsWeb && Platform.isLinux
         ? await _queryActiveSlotViaInfo(deviceId)
         : await _queryActiveSlotViaChar(deviceId);
 
@@ -303,7 +304,7 @@ class FirmwareUpdateService {
   }) async {
     final int total = firmware.length;
 
-    final int chunkSize = Platform.isAndroid ? 128 : maxChunkSize;
+    final int chunkSize = !kIsWeb && Platform.isAndroid ? 128 : maxChunkSize;
 
     logger.i(
         'OTA: Sending $total bytes to ${slotName(targetSlot)} (Chunk: $chunkSize B)...');
@@ -377,7 +378,7 @@ class FirmwareUpdateService {
         await Future.delayed(const Duration(milliseconds: 40));
       } else {
         await Future.delayed(
-          Duration(milliseconds: Platform.isAndroid ? 8 : 2),
+          Duration(milliseconds: !kIsWeb && Platform.isAndroid ? 8 : 2),
         );
       }
 
@@ -448,14 +449,14 @@ class FirmwareUpdateService {
       UniversalBle.timeout = _writeTimeout;
       UniversalBle.queueType = QueueType.perDevice;
 
-      if (!Platform.isAndroid && !Platform.isLinux) {
+      if (!kIsWeb && (!Platform.isAndroid && !Platform.isLinux)) {
         try {
           await UniversalBle.requestConnectionPriority(
             deviceId,
             BleConnectionPriority.highPerformance,
           );
         } catch (_) {}
-      } else if (Platform.isAndroid) {
+      } else if (!kIsWeb && Platform.isAndroid) {
         try {
           await UniversalBle.requestConnectionPriority(
             deviceId,
@@ -465,7 +466,7 @@ class FirmwareUpdateService {
       }
 
       int negotiatedMtu = 247;
-      if (!Platform.isLinux) {
+      if (kIsWeb || !Platform.isLinux) {
         try {
           negotiatedMtu = await UniversalBle.requestMtu(deviceId, 512);
           logger.i('OTA: negotiated MTU: $negotiatedMtu');
@@ -484,7 +485,7 @@ class FirmwareUpdateService {
 
       logger.i(
           'OTA: plan -> active=${slotName(activeSlot)}, target=${slotName(targetSlot)}, '
-          'targetAddr=0x${targetAddr.toRadixString(16)}, chunkSize=${Platform.isAndroid ? 16 : maxDataPayload} B');
+          'targetAddr=0x${targetAddr.toRadixString(16)}, chunkSize=${!kIsWeb && Platform.isAndroid ? 16 : maxDataPayload} B');
 
       Uint8List firmware;
 

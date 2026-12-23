@@ -13,6 +13,7 @@ import 'package:universal_ble/universal_ble.dart';
 import 'package:badgemagic/others/globals.dart';
 import 'base_ble_state.dart';
 import 'transfer_cancellation.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class ScanState extends NormalBleState {
   final BuildContext context;
@@ -58,7 +59,8 @@ class ScanState extends NormalBleState {
                 .where((e) => e.isNotEmpty)
                 .toList();
 
-            final matchesUuid = device.services.contains(targetServiceUuid);
+            final matchesUuid =
+                kIsWeb || device.services.contains(targetServiceUuid);
 
             final deviceName = (device.name ?? "").trim().toLowerCase();
             final matchesName = mode == BadgeScanMode.any ||

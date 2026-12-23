@@ -11,6 +11,7 @@ import 'package:badgemagic/others/image_utils.dart';
 import 'package:badgemagic/others/toast_utils.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
@@ -40,6 +41,7 @@ class FileHelper {
 
   Future<void> generateClipartCache() async {
     imageCacheProvider.clipartsCache = {};
+    if (kIsWeb) return;
     final directory = await getApplicationDocumentsDirectory();
     final List<FileSystemEntity> files = directory.listSync();
     for (var file in files) {
@@ -113,6 +115,7 @@ class FileHelper {
   }
 
   Future<void> loadImageCacheFromFiles() async {
+    if (kIsWeb) return;
     await generateClipartCache();
     await getBadgeDataFiles();
     final directory = await getApplicationDocumentsDirectory();
@@ -263,6 +266,8 @@ class FileHelper {
   }
 
   Future<void> getBadgeDataFiles() async {
+    if (kIsWeb) return;
+
     final directory = await getApplicationDocumentsDirectory();
     final List<FileSystemEntity> files = directory.listSync();
     List<MapEntry<String, Map<String, dynamic>>> badgeDataList = [];

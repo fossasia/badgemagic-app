@@ -28,6 +28,7 @@ import '../providers/badge_scan_provider.dart';
 import '../providers/firmware_update_usb.dart';
 import '../providers/firmware_update_ble.dart';
 import '../providers/usb_transfer_provider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -87,6 +88,7 @@ class SettingsScreenState extends State<SettingsScreen> {
 
   void _initForegroundTask() {
     if (_foregroundTaskInitialized ||
+        kIsWeb ||
         Platform.isLinux ||
         Platform.isMacOS ||
         Platform.isWindows) return;
@@ -202,7 +204,8 @@ class SettingsScreenState extends State<SettingsScreen> {
         _isCheckingUpdate = false;
         if (updateInfo != null) {
           _availableUpdate = updateInfo;
-          viaUSB = (Platform.isAndroid || Platform.isLinux) &&
+          viaUSB = !kIsWeb &&
+              (Platform.isAndroid || Platform.isLinux) &&
               (_availableUpdate!['hasUsbFirmware'] == true);
           // COMMENT THIS LINE TO TEST HARDCODED FIRMWARE ^._.^
           if (!_testerBleMode) {
@@ -316,7 +319,7 @@ class SettingsScreenState extends State<SettingsScreen> {
         });
       }
 
-      if (Platform.isAndroid) {
+      if (!kIsWeb && Platform.isAndroid) {
         await _flasher.flashMergedBinary(
           firmwareData: firmwareData,
           onProgress: (progress) {
@@ -328,7 +331,7 @@ class SettingsScreenState extends State<SettingsScreen> {
             }
           },
         );
-      } else if (Platform.isLinux) {
+      } else if (!kIsWeb && Platform.isLinux) {
         await _flasher.flashMergedBinaryLinux(
             firmwareData: firmwareData,
             onProgress: (progress) {
@@ -622,10 +625,12 @@ class SettingsScreenState extends State<SettingsScreen> {
                     setState(() {
                       _developerMode = value;
                       if (value) {
-                        viaUSB = (Platform.isAndroid || Platform.isLinux);
+                        viaUSB =
+                            !kIsWeb && (Platform.isAndroid || Platform.isLinux);
                         viaBLE = true;
                       } else if (_availableUpdate != null) {
-                        viaUSB = (Platform.isAndroid || Platform.isLinux) &&
+                        viaUSB = !kIsWeb &&
+                            (Platform.isAndroid || Platform.isLinux) &&
                             (_availableUpdate!['hasUsbFirmware'] == true);
                         viaBLE = _testerBleMode ||
                             (_availableUpdate!['hasOtaFirmware'] == true);
@@ -772,7 +777,8 @@ class SettingsScreenState extends State<SettingsScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                if ((Platform.isAndroid || Platform.isLinux) &&
+                                if (!kIsWeb &&
+                                    (Platform.isAndroid || Platform.isLinux) &&
                                     viaUSB) ...[
                                   ElevatedButton.icon(
                                     style: ElevatedButton.styleFrom(
@@ -901,7 +907,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       }
     });
     try {
-      if (Platform.isAndroid || Platform.isIOS) {
+      if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
         await _startForegroundService();
       }
 
@@ -958,7 +964,7 @@ class SettingsScreenState extends State<SettingsScreen> {
           if (mounted) {
             setState(() => _flashProgress = progress);
           }
-          if (Platform.isAndroid || Platform.isIOS) {
+          if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
             final pct = (progress * 100).toInt();
             FlutterForegroundTask.updateService(
               notificationTitle: l10n.firmwareUpdate,
@@ -982,7 +988,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       if (mounted) {
         setState(() => _isFlashingFirmware = false);
       }
-      if (Platform.isAndroid || Platform.isIOS) {
+      if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
         await _stopForegroundService();
       }
     }
@@ -1013,7 +1019,7 @@ class SettingsScreenState extends State<SettingsScreen> {
 
     subscription = UniversalBle.scanStream.listen(
       (device) async {
-        final matchesUuid = device.services.contains(serviceUuid);
+        final matchesUuid = kIsWeb || device.services.contains(serviceUuid);
         final deviceName = (device.name ?? "").trim().toLowerCase();
         final matchesName =
             mode == BadgeScanMode.any || normalizedNames.contains(deviceName);
@@ -1033,17 +1039,18 @@ class SettingsScreenState extends State<SettingsScreen> {
       },
     );
 
-    timeoutTimer = Timer(const Duration(seconds: 10), () async {
-      await cleanup();
-      if (!completer.isCompleted) {
-        completer.complete(null);
-      }
-    });
-
     try {
       await UniversalBle.startScan(
         scanFilter: ScanFilter(withServices: [serviceUuid]),
       );
+      if (!completer.isCompleted) {
+        timeoutTimer = Timer(const Duration(seconds: 10), () async {
+          await cleanup();
+          if (!completer.isCompleted) {
+            completer.complete(null);
+          }
+        });
+      }
     } catch (e) {
       await cleanup();
       if (!completer.isCompleted) {

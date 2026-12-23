@@ -48,6 +48,7 @@ import '../providers/firmware_update_ble.dart';
 
 import '../models/hardware_variant.dart';
 import '../providers/usb_transfer_provider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class HomeScreen extends StatefulWidget {
   final String? savedBadgeFilename;
@@ -1065,10 +1066,11 @@ class _HomeScreenState extends State<HomeScreen>
                         );
                       }
 
-                      final bool supportsUsb = Platform.isAndroid ||
-                          Platform.isWindows ||
-                          Platform.isLinux ||
-                          Platform.isMacOS;
+                      final bool supportsUsb = !kIsWeb &&
+                          (Platform.isAndroid ||
+                              Platform.isWindows ||
+                              Platform.isLinux ||
+                              Platform.isMacOS);
 
                       return Wrap(
                         alignment: WrapAlignment.center,
