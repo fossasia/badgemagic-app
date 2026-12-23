@@ -38,14 +38,18 @@ class FileHelper {
     imageCacheProvider.notify();
   }
 
+  // Cliparts are saved as data_<...>.json. Look at the file name only, so a
+  // badge whose name contains "data_" is not taken for a clipart.
+  bool _isClipartFile(File file) =>
+      file.uri.pathSegments.last.startsWith('data_') &&
+      file.path.endsWith('.json');
+
   Future<void> generateClipartCache() async {
     imageCacheProvider.clipartsCache = {};
     final directory = await getApplicationDocumentsDirectory();
     final List<FileSystemEntity> files = directory.listSync();
     for (var file in files) {
-      if (file is File &&
-          file.path.endsWith('.json') &&
-          file.path.contains('data_')) {
+      if (file is File && _isClipartFile(file)) {
         try {
           Uint8List fileBytes = await file.readAsBytes();
           String content = utf8.decode(fileBytes);
@@ -126,12 +130,11 @@ class FileHelper {
     });
 
     for (var file in files) {
-      if (file is File &&
-          file.path.endsWith('.json') &&
-          file.path.contains('data_')) {
+      if (file is File && _isClipartFile(file)) {
         final String content = await file.readAsString();
         if (content.isNotEmpty) {
-          final List<dynamic> decodedData = jsonDecode(content);
+          final decodedData = jsonDecode(content);
+          if (decodedData is! List) continue;
           final List<List<dynamic>> imageData =
               decodedData.cast<List<dynamic>>();
           await _addImageDataToCache(imageData, file.uri.pathSegments.last);
@@ -268,17 +271,15 @@ class FileHelper {
     List<MapEntry<String, Map<String, dynamic>>> badgeDataList = [];
 
     for (var file in files) {
-      if (file is File &&
-          file.path.endsWith('.json') &&
-          !file.path.contains('data_')) {
+      if (file is File && file.path.endsWith('.json')) {
         try {
           String jsonString = await file.readAsString();
-          Map<String, dynamic> jsonData = jsonDecode(jsonString);
+          final jsonData = jsonDecode(jsonString);
 
-          if (jsonData.containsKey('messages') &&
+          if (jsonData is Map<String, dynamic> &&
               jsonData['messages'] is List) {
             badgeDataList.add(MapEntry(file.uri.pathSegments.last, jsonData));
-          } else {
+          } else if (!_isClipartFile(file)) {
             logger.i('Skipping invalid badge file: ${file.path}');
           }
         } catch (e) {
