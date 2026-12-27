@@ -100,7 +100,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
   late final SpeedDialProvider speedDialProvider;
   final BadgeMessageProvider badgeData = BadgeMessageProvider();
   final ImageUtils imageUtils = ImageUtils();
-  final sharedImages = GetIt.instance<InlineImageProvider>();
+  late final InlineImageProvider inlineImageProvider;
   late final TextEditingController inlineImageController;
 
   final l10n = GetIt.instance.get<LocalizationService>().l10n;
@@ -129,7 +129,8 @@ class _BadgeEditorState extends State<_BadgeEditor>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    inlineImageController = context.read<InlineImageProvider>().getController();
+    inlineImageProvider = context.read<InlineImageProvider>();
+    inlineImageController = inlineImageProvider.getController();
     inlineImageController.addListener(handleTextChange);
     _setPortraitOrientation();
     animationProvider = context.read<AnimationBadgeProvider>();
@@ -138,11 +139,9 @@ class _BadgeEditorState extends State<_BadgeEditor>
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _startImageCaching();
       if (!mounted) return;
-      if (widget.savedBadgeFilename != null) {
-        await _loadBadgeDataFromDisk(widget.savedBadgeFilename!);
-        return;
+      if (widget.savedBadgeFilename == null) {
+        await loadPreferences();
       }
-      await loadPreferences();
 
       final usbPrefs = await SharedPreferences.getInstance();
       if ((usbPrefs.getBool('usb_transfer_enabled') ?? false) && mounted) {
@@ -150,11 +149,18 @@ class _BadgeEditorState extends State<_BadgeEditor>
       }
 
       if (!mounted) return;
-      sharedImages.setContext(context);
+      inlineImageProvider.setContext(context);
 
-      inlineImageController.addListener(_debouncedSavePreferences);
-      animationProvider.addListener(_debouncedSavePreferences);
-      speedDialProvider.addListener(_debouncedSavePreferences);
+      if (widget.savedBadgeFilename != null) {
+        await _loadBadgeDataFromDisk(widget.savedBadgeFilename!);
+      }
+
+      if (!mounted) return;
+      if (widget.savedBadgeFilename == null) {
+        inlineImageController.addListener(_debouncedSavePreferences);
+        animationProvider.addListener(_debouncedSavePreferences);
+        speedDialProvider.addListener(_debouncedSavePreferences);
+      }
     });
     _tabController = TabController(length: 4, vsync: this);
 
@@ -198,6 +204,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
 
   Future<void> loadPreferences() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
 
     final text = prefs.getString(_textKey);
     final speed = prefs.getInt(_speedKey);
@@ -313,9 +320,12 @@ class _BadgeEditorState extends State<_BadgeEditor>
   }
 
   Future<void> _startImageCaching() async {
-    if (!sharedImages.isCacheInitialized) {
-      await sharedImages.generateImageCache();
-      if (mounted) setState(() {});
+    if (!inlineImageProvider.isCacheInitialized) {
+      await inlineImageProvider.generateImageCache();
+      if (!mounted) return;
+      setState(() {
+        inlineImageProvider.isCacheInitialized = true;
+      });
     }
   }
 

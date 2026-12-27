@@ -11,7 +11,7 @@ import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/saved_badge_provider.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/theme/app_radius.dart';
-import 'package:badgemagic/utils/preserve_text_editing_value.dart';
+import 'package:badgemagic/view/widgets/saved_badge_editor_scope.dart';
 import 'package:badgemagic/view/home_screen.dart';
 import 'package:badgemagic/view/widgets/badge_delete_dialog.dart';
 import 'package:badgemagic/view/widgets/transfer_dialog.dart';
@@ -161,15 +161,13 @@ class SaveBadgeCard extends StatelessWidget {
                           final confirmed =
                               await provider.showEditBadgeConfirmation(context);
                           if (confirmed && context.mounted) {
-                            final controller = Provider.of<InlineImageProvider>(
-                              context,
-                              listen: false,
-                            ).getController();
-                            await preserveTextEditingValue(
-                              controller,
-                              () => navigator.push<void>(
-                                MaterialPageRoute(
-                                  builder: (context) => HomeScreen(
+                            final images = context.read<InlineImageProvider>();
+                            navigator.push<void>(
+                              MaterialPageRoute(
+                                builder: (context) => SavedBadgeEditorScope(
+                                  imageCache: images.imageCache,
+                                  vectors: images.vectors,
+                                  child: HomeScreen(
                                     savedBadgeFilename: badgeData.key,
                                   ),
                                 ),

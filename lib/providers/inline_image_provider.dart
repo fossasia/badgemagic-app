@@ -16,6 +16,12 @@ class InlineImageProvider extends ChangeNotifier {
     clipartsCache = library.clipartsCache;
   }
 
+  @override
+  void dispose() {
+    message.dispose();
+    super.dispose();
+  }
+
   Future<void> reloadSavedBadgeCache() async {
     savedBadgeCache = await FileHelper.readBadgeFiles();
     notifyListeners();
