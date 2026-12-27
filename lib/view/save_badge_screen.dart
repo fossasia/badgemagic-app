@@ -21,6 +21,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class SaveBadgeScreen extends StatefulWidget {
   const SaveBadgeScreen({super.key});
@@ -51,6 +52,12 @@ class _SaveBadgeScreenState extends State<SaveBadgeScreen> {
   }
 
   void _showImportOptions(BuildContext context, AppLocalizations l10n) {
+    if (kIsWeb) {
+      toastUtils.showErrorToast(
+        'Importing badges is not supported on Web yet.',
+      );
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
       builder: (sheetContext) {
