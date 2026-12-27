@@ -105,6 +105,16 @@ class InlineImageProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Keeps the key, because the text on the home screen refers to it.
+  void replaceInCache(String filename, Uint8List imageData) {
+    imageCache.updateAll(
+      (key, value) => key is List && key.isNotEmpty && key[0] == filename
+          ? imageData
+          : value,
+    );
+    notifyListeners();
+  }
+
   void removeFromCache(String filename) {
     imageCache.removeWhere(
       (key, value) => key is List && key.isNotEmpty && key[0] == filename,

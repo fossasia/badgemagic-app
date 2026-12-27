@@ -109,6 +109,10 @@ class FileHelper {
       await file.writeAsString(jsonData);
       logger.d('New file created and content written: $filename');
     }
+
+    final Uint8List imageBytes =
+        await imageUtils.convert2DListToUint8List(trimmed);
+    imageCacheProvider.replaceInCache(filename, imageBytes);
     return true;
   }
 
