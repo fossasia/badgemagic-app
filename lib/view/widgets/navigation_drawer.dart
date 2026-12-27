@@ -35,7 +35,9 @@ class _BMDrawerState extends State<BMDrawer> {
     return Drawer(
       backgroundColor: drawerHeaderTitle,
       child: ListView(
-        padding: EdgeInsets.zero,
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           AspectRatio(
             aspectRatio: 16 / 9,

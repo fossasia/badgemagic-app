@@ -99,7 +99,10 @@ class CommonScaffold extends StatelessWidget {
       drawer: BMDrawer(
         selectedIndex: index,
       ),
-      body: body,
+      body: SafeArea(
+        top: false,
+        child: body,
+      ),
       bottomNavigationBar: bottomNavigationBar,
     );
   }
