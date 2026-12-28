@@ -12,6 +12,8 @@ void main() {
   group('SaveBadgeCard Accessibility Tests', () {
     testWidgets('Badge name box has semantic label for screen readers',
         (WidgetTester tester) async {
+      tester.ensureSemantics();
+
       final testBadgeData = MapEntry<String, Map<String, dynamic>>(
         'Test Badge.json',
         {
@@ -256,6 +258,52 @@ void main() {
       final textWidget = tester.widget<Text>(textFinder.first);
       expect(textWidget.maxLines, equals(2));
       expect(textWidget.overflow, equals(TextOverflow.ellipsis));
+    });
+
+    testWidgets('Badge name without .json extension displays fully',
+        (WidgetTester tester) async {
+      final testBadgeData = MapEntry<String, Map<String, dynamic>>(
+        'My Custom Badge Name',
+        {
+          'messages': [
+            {
+              'text': 'Hello World',
+              'flash': false,
+              'marquee': false,
+              'mode': 'left',
+              'speed': 1,
+              'invert': false,
+            }
+          ],
+        },
+      );
+
+      await tester.pumpWidget(
+        ScreenUtilInit(
+          designSize: const Size(360, 690),
+          builder: (context, child) => MultiProvider(
+            providers: [
+              ChangeNotifierProvider(create: (_) => SavedBadgeProvider()),
+              ChangeNotifierProvider(create: (_) => BadgeSlotProvider()),
+              ChangeNotifierProvider(create: (_) => InlineImageProvider()),
+              ChangeNotifierProvider(create: (_) => AnimationBadgeProvider()),
+            ],
+            child: MaterialApp(
+              home: Scaffold(
+                body: SaveBadgeCard(
+                  badgeData: testBadgeData,
+                  refreshBadgesCallback: (_) async {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpAndSettle();
+
+      // Verify full name is displayed (no truncation since no .json)
+      expect(find.text('My Custom Badge Name'), findsOneWidget);
     });
   });
 }

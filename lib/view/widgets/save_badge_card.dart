@@ -75,9 +75,9 @@ class SaveBadgeCard extends StatelessWidget {
                   child: Padding(
                     padding: EdgeInsets.only(right: 8.w),
                     child: Semantics(
-                      label: 'Rename badge',
+                      label:
+                          '${AppLocalizations.of(context)?.renameBadge ?? 'Rename badge'}: ${badgeData.key.endsWith('.json') ? badgeData.key.substring(0, badgeData.key.length - 5) : badgeData.key}',
                       button: true,
-                      hint: 'Double tap to rename this badge',
                       child: InkWell(
                         onTap: () {
                           showDialog<void>(
@@ -123,7 +123,10 @@ class SaveBadgeCard extends StatelessWidget {
                               ),
                               SizedBox(width: 4.w),
                               Tooltip(
-                                message: 'Rename badge',
+                                message:
+                                    AppLocalizations.of(context)?.renameBadge ??
+                                        'Rename badge',
+                                triggerMode: TooltipTriggerMode.tap,
                                 child: Icon(
                                   Icons.drive_file_rename_outline,
                                   size: 16,
