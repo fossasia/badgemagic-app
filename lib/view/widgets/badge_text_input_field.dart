@@ -19,13 +19,13 @@ import '../../others/toast_utils.dart';
 
 class BadgeTextInputField extends StatelessWidget {
   final TextEditingController controller;
-  final VoidCallback onPrefixToggle;
+  final VoidCallback onPrefixTap;
   final VoidCallback onFontChanged;
 
   const BadgeTextInputField({
     super.key,
     required this.controller,
-    required this.onPrefixToggle,
+    required this.onPrefixTap,
     required this.onFontChanged,
   });
 
@@ -273,7 +273,7 @@ class BadgeTextInputField extends StatelessWidget {
               vertical: 12.h,
             ),
             prefixIcon: IconButton(
-              onPressed: onPrefixToggle,
+              onPressed: onPrefixTap,
               icon: const Icon(Icons.tag_faces_outlined),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),
