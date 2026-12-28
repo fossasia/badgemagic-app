@@ -160,6 +160,7 @@ class _HomeScreenState extends State<HomeScreen>
             version: version,
             date: updateInfo['date'] as String? ?? '',
             downloadUrl: updateInfo['downloadUrl'] as String? ?? '',
+            hasOtaFirmware: updateInfo['hasOtaFirmware'] == true,
           );
         },
       );

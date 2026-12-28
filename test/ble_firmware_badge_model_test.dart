@@ -11,6 +11,7 @@ import 'package:badgemagic/providers/firmware_update_ble.dart';
 import 'package:badgemagic/providers/firmware_update_usb.dart';
 import 'package:badgemagic/providers/service_locator.dart';
 import 'package:badgemagic/view/settings_screen.dart';
+import 'package:badgemagic/view/widgets/firmware_update_dialog.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
@@ -106,6 +107,26 @@ void main() {
 
       expect(await check(HardwareVariant.usbC2Key, otaFiles), isNull);
     });
+
+    for (final (usb, ble) in [(true, false), (false, true)]) {
+      testWidgets('startup dialog offers only ${usb ? 'USB' : 'BLE'} flashing',
+          (tester) async {
+        await tester.pumpWidget(MaterialApp(
+          home: FirmwareUpdateDialog(
+            version: 'v1.0',
+            date: '',
+            releaseAssets: const [],
+            service: FirmwareUpdateService(),
+            downloadUrl: usb ? 'https://example.com/firmware.bin' : '',
+            hasOtaFirmware: ble,
+          ),
+        ));
+
+        expect(find.text('Flash via USB'),
+            usb && Platform.isLinux ? findsOneWidget : findsNothing);
+        expect(find.text('Flash via BLE'), ble ? findsOneWidget : findsNothing);
+      });
+    }
 
     for (final (variant, usb, ble) in [
       (HardwareVariant.usbC4Key, true, true),
