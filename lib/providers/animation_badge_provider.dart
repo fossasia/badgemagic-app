@@ -201,10 +201,20 @@ class AnimationBadgeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _releaseConnection(BleDevice? device) async {
+    await stopLiveStreaming();
+    if (device == null || device.deviceId.isEmpty) return;
+    try {
+      await UniversalBle.disconnect(device.deviceId);
+    } catch (e) {
+      logger.w('Could not disconnect the badge after closing the editor: $e');
+    }
+  }
+
   @override
   void dispose() {
     _disposed = true;
-    unawaited(stopLiveStreaming());
+    unawaited(_releaseConnection(_ngDevice));
     _timer?.cancel();
     _cancelNgConnectionSubscription();
     _ngNotifySubscription?.cancel();
@@ -304,6 +314,11 @@ class AnimationBadgeProvider extends ChangeNotifier {
 
   void setNgConnected(bool connected,
       {DataTransferManager? manager, BleDevice? device}) {
+    if (_disposed) {
+      // The transfer dialog can finish after the editor has closed.
+      if (connected) unawaited(_releaseConnection(device));
+      return;
+    }
     if (!connected) {
       _cancelNgConnectionSubscription();
       _ngNotifySubscription?.cancel();
