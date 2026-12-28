@@ -249,6 +249,7 @@
   "checkFirmwareFailed": "Firmware update check failed, please retry",
   "notSupportedEmojis": "System emojis are not supported",
   "firmwareDownloadProgress": "Firmware download in progress...",
+  "firmwareDownloadFailed": "Firmware download failed, please retry",
   "writingOnUsbIsp": "Writing on USB ISP...",
   "flashUsbProgress": "Flash USB: {progress}%",
   "versionLabel": "• Version: {version}",

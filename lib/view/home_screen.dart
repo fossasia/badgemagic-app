@@ -6,6 +6,7 @@ import 'package:badgemagic/communication/completed_state.dart';
 import 'package:badgemagic/communication/ng_command_state.dart';
 import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/storage/badge_loader_helper.dart';
+import 'package:badgemagic/others/app_logger.dart';
 import 'package:badgemagic/others/converters.dart';
 import 'package:badgemagic/others/globals.dart';
 import 'package:badgemagic/others/image_utils.dart';
@@ -133,6 +134,17 @@ class _HomeScreenState extends State<HomeScreen>
     });
   }
 
+  /// The startup check runs in the background, so a failure is only logged.
+  Future<Map<String, dynamic>?> _findFirmwareUpdate(
+      HardwareVariant variant) async {
+    try {
+      return await WchUsbIspFlasher().checkForUpdates(variant);
+    } catch (e) {
+      logger.w('Firmware update check on startup failed: $e');
+      return null;
+    }
+  }
+
   Future<void> _initiateFirmwareCheck() async {
     final prefs = await SharedPreferences.getInstance();
     final variant =
@@ -140,8 +152,7 @@ class _HomeScreenState extends State<HomeScreen>
     if (variant == null) return;
     final bool autoCheck = await autocheckFirmwareUpdates();
     if (!autoCheck) return;
-    final flasher = WchUsbIspFlasher();
-    final updateInfo = await flasher.checkForUpdates(variant);
+    final updateInfo = await _findFirmwareUpdate(variant);
     if (updateInfo == null) return;
     final String? version = updateInfo['version'] as String?;
     if (version == null) return;

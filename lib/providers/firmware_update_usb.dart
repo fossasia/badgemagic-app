@@ -19,72 +19,76 @@ class WchUsbIspFlasher {
 
   final l10n = GetIt.instance.get<LocalizationService>().l10n;
 
+  /// Looks up the latest firmware release for [variant].
+  ///
+  /// Returns `null` when the release has no firmware for [variant]. Throws when
+  /// the check itself fails, for example without an internet connection.
   Future<Map<String, dynamic>?> checkForUpdates(HardwareVariant variant) async {
-    try {
-      final response = await http.get(
-        Uri.parse(_apiLatestUrl),
-        headers: {
-          'Accept': 'application/vnd.github+json',
-          'User-Agent': 'BadgeMagic-App',
-        },
-      );
+    final response = await http.get(
+      Uri.parse(_apiLatestUrl),
+      headers: {
+        'Accept': 'application/vnd.github+json',
+        'User-Agent': 'BadgeMagic-App',
+      },
+    );
 
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body) as Map<String, dynamic>;
-        final String version = data['tag_name'] ?? '';
-        final String rawDate = data['published_at'] ?? '';
-        final List<dynamic> assets = data['assets'] ?? [];
+    if (response.statusCode != 200) {
+      throw HttpException(
+          'Firmware update check failed (HTTP ${response.statusCode})');
+    }
 
-        if (version.isEmpty) return null;
+    final data = json.decode(response.body) as Map<String, dynamic>;
+    final String version = data['tag_name'] ?? '';
+    final String rawDate = data['published_at'] ?? '';
+    final List<dynamic> assets = data['assets'] ?? [];
 
-        final asset = variant.findAsset(assets);
-        if (asset == null) {
-          logger.w('No firmware asset found for variant: ${variant.label}');
-          return null;
-        }
+    if (version.isEmpty) return null;
 
-        String formattedDate = rawDate;
-        if (rawDate.isNotEmpty) {
-          try {
-            final parsedDate = DateTime.parse(rawDate);
-            formattedDate = DateFormat.yMMMd().format(parsedDate);
-          } catch (_) {}
-        }
+    final asset = variant.findAsset(assets);
+    if (asset == null) {
+      logger.w('No firmware asset found for variant: ${variant.label}');
+      return null;
+    }
 
-        dynamic assetSlotA;
-        dynamic assetSlotB;
-        dynamic assetUsb;
+    String formattedDate = rawDate;
+    if (rawDate.isNotEmpty) {
+      try {
+        final parsedDate = DateTime.parse(rawDate);
+        formattedDate = DateFormat.yMMMd().format(parsedDate);
+      } catch (_) {}
+    }
 
-        for (final asset in assets) {
-          final String name = (asset['name'] as String? ?? '').toLowerCase();
+    dynamic assetSlotA;
+    dynamic assetSlotB;
+    dynamic assetUsb;
 
-          if (name == 'badgemagic-ch582-usb-c-4key_slota.bin') {
-            assetSlotA = asset;
-          } else if (name == 'badgemagic-ch582-usb-c-4key_slotb.bin') {
-            assetSlotB = asset;
-          } else if (name.endsWith('.bin')) {
-            assetUsb = asset;
-          }
-        }
+    for (final asset in assets) {
+      final String name = (asset['name'] as String? ?? '').toLowerCase();
 
-        final bool hasOtaFirmware = assetSlotA != null && assetSlotB != null;
-        final bool hasUsbFirmware = assetUsb != null;
-
-        return {
-          'version': version,
-          'date': formattedDate,
-          'assets': assets,
-          'hasOtaFirmware': hasOtaFirmware,
-          'hasUsbFirmware': hasUsbFirmware,
-          'assetSlotA': assetSlotA,
-          'assetSlotB': assetSlotB,
-          'assetUsb': assetUsb,
-          'assetName': asset['name'],
-          'downloadUrl': asset['browser_download_url'],
-        };
+      if (name == 'badgemagic-ch582-usb-c-4key_slota.bin') {
+        assetSlotA = asset;
+      } else if (name == 'badgemagic-ch582-usb-c-4key_slotb.bin') {
+        assetSlotB = asset;
+      } else if (name.endsWith('.bin')) {
+        assetUsb = asset;
       }
-    } catch (_) {}
-    return null;
+    }
+
+    final bool hasOtaFirmware = assetSlotA != null && assetSlotB != null;
+    final bool hasUsbFirmware = assetUsb != null;
+
+    return {
+      'version': version,
+      'date': formattedDate,
+      'assets': assets,
+      'hasOtaFirmware': hasOtaFirmware,
+      'hasUsbFirmware': hasUsbFirmware,
+      'assetSlotA': assetSlotA,
+      'assetSlotB': assetSlotB,
+      'assetUsb': assetUsb,
+      'assetName': asset['name'],
+      'downloadUrl': asset['browser_download_url'],
+    };
   }
 
   Future<Uint8List> downloadFirmwareBinary(String downloadUrl) async {
