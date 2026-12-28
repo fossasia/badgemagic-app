@@ -31,8 +31,7 @@ import 'package:badgemagic/view/widgets/badge_control_tab_bar.dart';
 import 'package:badgemagic/view/widgets/badge_control_tab_view.dart';
 import 'package:badgemagic/view/widgets/badge_text_input_field.dart';
 import 'package:badgemagic/view/widgets/firmware_update_dialog.dart';
-import 'package:badgemagic/view/widgets/ble_progress_dialog.dart';
-import 'package:badgemagic/view/widgets/ble_progress_dialog_controller.dart';
+import 'package:badgemagic/view/widgets/ble_transfer_dialog.dart';
 import 'package:badgemagic/view/widgets/common_scaffold_widget.dart';
 import 'package:badgemagic/view/widgets/save_badge_dialog.dart';
 import 'package:badgemagic/view/widgets/animated_badge.dart';
@@ -838,40 +837,9 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<CompletedState?> _showBleTransferDialog(
       BuildContext context, InlineImageProvider inlineImageProvider) async {
-    final bleDialogController = GetIt.instance<BleDialogController>();
-    final l10n = GetIt.instance.get<LocalizationService>().l10n;
-    bleDialogController.update(
-        BleDialogStatus.searching, l10n.searchingDeviceBLE);
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) {
-        return ValueListenableBuilder<BleDialogStatus>(
-          valueListenable: bleDialogController.status,
-          builder: (context, status, _) {
-            return ValueListenableBuilder<double>(
-              valueListenable: bleDialogController.progress,
-              builder: (context, progress, _) {
-                return ValueListenableBuilder<String>(
-                  valueListenable: bleDialogController.message,
-                  builder: (context, message, _) {
-                    return BleProgressDialog(
-                      status: status,
-                      progress: progress,
-                      message: message,
-                    );
-                  },
-                );
-              },
-            );
-          },
-        );
-      },
-    );
-
-    try {
-      return await animationProvider.handleAnimationTransfer(
+    return runWithBleProgressDialog(
+      context,
+      () => animationProvider.handleAnimationTransfer(
         badgeData: badgeData,
         inlineImageProvider: inlineImageProvider,
         speedDialProvider: speedDialProvider,
@@ -879,18 +847,8 @@ class _HomeScreenState extends State<HomeScreen>
         marquee: animationProvider.isEffectActive(MarqueeEffect()),
         invert: animationProvider.isEffectActive(InvertLEDEffect()),
         context: context,
-      );
-    } catch (error) {
-      bleDialogController.update(
-        BleDialogStatus.error,
-        l10n.unknownError,
-      );
-      await Future.delayed(const Duration(milliseconds: 2000));
-      if (context.mounted) {
-        Navigator.of(context).pop();
-      }
-    }
-    return null;
+      ),
+    );
   }
 
   Future<void> _sendViaUsb(UsbTransferProvider usbProvider) async {

@@ -12,6 +12,7 @@ import 'package:badgemagic/providers/badge_message_provider.dart';
 import 'package:badgemagic/providers/badge_slot_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/saved_badge_provider.dart';
+import 'package:badgemagic/view/widgets/ble_transfer_dialog.dart';
 import 'package:badgemagic/view/widgets/common_scaffold_widget.dart';
 import 'package:badgemagic/view/widgets/saved_badge_listview.dart';
 import 'package:badgemagic/view/widgets/animated_badge.dart';
@@ -302,16 +303,20 @@ class _SaveBadgeScreenState extends State<SaveBadgeScreen> {
                                           animationBadgeProvider);
                                       final data =
                                           Data(messages: badgeDataList);
-                                      badgeMessageProvider.checkAndTransfer(
-                                          null,
-                                          null,
-                                          null,
-                                          null,
-                                          null,
-                                          null,
-                                          data.toJson(),
-                                          true,
-                                          context);
+                                      runWithBleProgressDialog(
+                                        context,
+                                        () => badgeMessageProvider
+                                            .checkAndTransfer(
+                                                null,
+                                                null,
+                                                null,
+                                                null,
+                                                null,
+                                                null,
+                                                data.toJson(),
+                                                true,
+                                                context),
+                                      );
                                     }
                                   : null,
                               style: ElevatedButton.styleFrom(

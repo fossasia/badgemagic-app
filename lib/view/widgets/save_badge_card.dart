@@ -13,6 +13,7 @@ import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:badgemagic/view/home_screen.dart';
 import 'package:badgemagic/view/widgets/badge_delete_dialog.dart';
+import 'package:badgemagic/view/widgets/ble_transfer_dialog.dart';
 import 'package:badgemagic/view/widgets/qr_share_dialog.dart';
 import 'package:badgemagic/view/widgets/rename_badge_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -76,12 +77,19 @@ class SaveBadgeCard extends StatelessWidget {
                     padding: EdgeInsets.only(right: 8.w),
                     child: InkWell(
                       onTap: () {
+                        final slotProvider = Provider.of<BadgeSlotProvider>(
+                            context,
+                            listen: false);
                         showDialog<void>(
                           context: context,
                           builder: (_) => RenameBadgeDialog(
                             currentFilename: badgeData.key,
                             badgeData: badgeData,
-                            refreshBadgesCallback: refreshBadgesCallback,
+                            refreshBadgesCallback: (renamedBadge) {
+                              slotProvider.renameSelection(
+                                  badgeData.key, renamedBadge.key);
+                              return refreshBadgesCallback(renamedBadge);
+                            },
                           ),
                         );
                       },
@@ -169,8 +177,11 @@ class SaveBadgeCard extends StatelessWidget {
                           color: colorOnSurface,
                         ),
                         onPressed: () {
-                          badge.checkAndTransfer(null, null, null, null, null,
-                              null, badgeData.value, true, context);
+                          runWithBleProgressDialog(
+                            context,
+                            () => badge.checkAndTransfer(null, null, null, null,
+                                null, null, badgeData.value, true, context),
+                          );
                         },
                       ),
                       IconButton(
