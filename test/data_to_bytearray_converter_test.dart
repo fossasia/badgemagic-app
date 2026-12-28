@@ -26,8 +26,8 @@ void main() {
       [1, 0, 1]
     ];
     images.imageCache[['symbol.json', 60]] = null;
-    final expected = await converter.messageTohex('<<60>>', false);
-    expect(expected, isNotEmpty);
+    const expected = ['0000000000500000000000'];
+    expect(await converter.messageTohex('<<60>>', false), expected);
     images.imageCache.clear();
     images.imageCache[['symbol.json', 100]] = null;
     expect(await converter.messageTohex('<<100>>', false), expected);

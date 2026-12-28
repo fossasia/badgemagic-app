@@ -119,15 +119,15 @@ class SavedBadgeProvider extends ChangeNotifier {
       bool isMarquee, bool isInvert, int? speed, int animation,
       {bool overwrite = false}) async {
     try {
-      final data = await getBadgeData(
-        message,
-        isFlash,
-        isMarquee,
-        isInvert,
-        speedMap[speed] ?? Speed.one,
-        modeValueMap[animation]!,
-      );
-      await fileHelper.saveBadgeData(data, filename, isInvert,
+      Future<Data> build() => getBadgeData(
+            message,
+            isFlash,
+            isMarquee,
+            isInvert,
+            speedMap[speed] ?? Speed.one,
+            modeValueMap[animation]!,
+          );
+      await fileHelper.saveBadgeData(build, filename, isInvert,
           overwrite: overwrite, originalText: message);
       return true;
     } catch (e) {

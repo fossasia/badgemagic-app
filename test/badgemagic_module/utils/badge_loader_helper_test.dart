@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:badgemagic/others/file_storage.dart';
 import 'package:badgemagic/others/file_helper.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:badgemagic/providers/font_provider.dart';
@@ -56,6 +57,163 @@ void main() {
           name, message, false, false, false, 1, 0,
           overwrite: overwrite);
     }
+
+    test('a failed operation cannot block a later edit or undo it', () async {
+      await withTempDir((dir) async {
+        expect(await save('Demo', 'Start'), isTrue);
+        final failed = FileStorage.transaction<void>(
+            (_) async => throw StateError('failed write'));
+        final saves = Future.wait([
+          save('Demo', 'First', overwrite: true),
+          save('Demo', 'Last', overwrite: true),
+        ]);
+        await expectLater(failed, throwsStateError);
+        expect(await saves, [true, true]);
+        final helper = FileHelper();
+        final data = await helper.readFromFile('Demo.json');
+        expect(data['messages'][0]['text'],
+            await SavedBadgeProvider().converters.messageTohex('Last', false));
+        expect(await BadgeTextStorage.getOriginalText('Demo.json'), 'Last');
+        expect(helper.imageCacheProvider.savedBadgeCache.single.value, data);
+        expect(
+            await Future.wait(
+                [helper.deleteFile('Demo.json'), save('Demo', 'Again')]),
+            [true, true]);
+        expect(await BadgeTextStorage.getOriginalText('Demo.json'), 'Again');
+      });
+    });
+
+    test('reopening rolls back only the interrupted parts of a save', () async {
+      await withTempDir((dir) async {
+        final file = File('${dir.path}/Demo.json');
+        final changed = badge.replaceFirst('aa', 'bb');
+        await file.writeAsString(changed);
+        final index = File('${dir.path}/badge_original_texts.json');
+        const old = '{"Demo.json":"old"}';
+        await index.writeAsString(old);
+        final orphan = File('${dir.path}/data_partial.json');
+        await orphan.writeAsString('[[1]]');
+        final other = File('${dir.path}/Other.json');
+        await other.writeAsString(badge);
+        final journal = File('${dir.path}/.badge-undo');
+        await journal.writeAsString(jsonEncode({
+          'Demo.json': [badge, changed],
+          'badge_original_texts.json': [old, '{"Demo.json":"new"}'],
+          'data_partial.json': [null, '[[1]]'],
+          'Other.json': [null, changed],
+        }));
+        final helper = FileHelper();
+        await helper.loadImageCacheFromFiles();
+        expect(await file.readAsString(), badge);
+        expect(await index.readAsString(), old);
+        expect(await other.readAsString(), badge);
+        expect(await orphan.exists(), isFalse);
+        expect(await journal.exists(), isFalse);
+        expect(helper.imageCacheProvider.clipartsCache, isEmpty);
+        expect(helper.imageCacheProvider.savedBadgeCache, hasLength(2));
+      });
+    });
+
+    test('overlapping imports keep both data_ badges visible', () async {
+      await withTempDir((dir) async {
+        final helper = FileHelper();
+        expect(
+            await Future.wait([
+              for (final name in ['data_trip', 'DATA_TRIP'])
+                FileHelper().importBadgeFromJson(
+                    {'name': name, 'badge': jsonDecode(badge)}),
+            ]),
+            [true, true]);
+        await helper.getBadgeDataFiles();
+        expect(helper.imageCacheProvider.savedBadgeCache.map((e) => e.key),
+            unorderedEquals(['data_trip.json', 'DATA_TRIP (1).json']));
+      });
+    });
+
+    test('rejects empty message lists and invalid invert flags', () async {
+      await withTempDir((dir) async {
+        final helper = FileHelper();
+        expect(await helper.importBadgeFromJson({'messages': []}), isFalse);
+        final malformed = jsonDecode(badge);
+        malformed['messages'][0]['invert'] = 1;
+        expect(await helper.importBadgeFromJson(malformed), isFalse);
+        expect(dir.listSync(), isEmpty);
+      });
+    });
+
+    test('concurrent badge imports share one copy of the artwork', () async {
+      await withTempDir((dir) async {
+        final helper = FileHelper();
+        final data = jsonDecode(badge)
+          ..['originalText'] = '<<10>>'
+          ..['customCliparts'] = {
+            '<<10>>': [
+              [1, 0, 1]
+            ]
+          };
+        expect(
+            await Future.wait([
+              helper.importBadgeFromJson(data),
+              FileHelper().importBadgeFromJson(data)
+            ]),
+            [true, true]);
+        expect(dir.listSync(), hasLength(3));
+        expect(helper.imageCacheProvider.clipartsCache, hasLength(1));
+        expect(await helper.readFromFile('Imported Badge.json'), data);
+        expect(await helper.readFromFile('Imported Badge (1).json'), data);
+      });
+    });
+
+    test('rejects oversized embedded images before creating any files',
+        () async {
+      await withTempDir((dir) async {
+        for (final pixels in [
+          List.filled(12, [1]),
+          [List.filled(45, 1)]
+        ]) {
+          final data = jsonDecode(badge)
+            ..['originalText'] = '<<10>>'
+            ..['customCliparts'] = {'<<10>>': pixels};
+          expect(await FileHelper().importBadgeFromJson(data), isFalse);
+        }
+        expect(dir.listSync(), isEmpty);
+      });
+    });
+
+    test('drawing edits invalidate both sources of editable text', () async {
+      await withTempDir((dir) async {
+        final helper = FileHelper();
+        await helper.saveImageWithName([
+          [true, false, true]
+        ], 'Custom');
+        expect(await save('Demo', 'A<<00>>'), isTrue);
+        final original = await helper.readFromFile('Demo.json');
+        expect(original['customCliparts'], isNotEmpty);
+        await helper.updateBadgeText('Demo.json', ['bb']);
+        final updated = await helper.readFromFile('Demo.json');
+        expect(updated['messages'][0]['text'], ['bb']);
+        expect(updated.containsKey('originalText'), isFalse);
+        expect(updated.containsKey('customCliparts'), isFalse);
+        expect(await BadgeTextStorage.getOriginalText('Demo.json'), isEmpty);
+        expect(helper.imageCacheProvider.savedBadgeCache.single.value, updated);
+      });
+    });
+
+    test('a damaged text index cannot cause a partial rename', () async {
+      await withTempDir((dir) async {
+        final file = File('${dir.path}/Demo.json');
+        await file.writeAsString(badge);
+        final index = File('${dir.path}/badge_original_texts.json');
+        await index.writeAsString('{');
+        final helper = FileHelper();
+        expect(await helper.renameBadge('Demo.json', 'New'), isFalse);
+        expect(await file.readAsString(), badge);
+        expect(await File('${dir.path}/New.json').exists(), isFalse);
+        expect(await save('Demo', 'New', overwrite: true), isTrue);
+        expect((await helper.readFromFile('Demo.json'))['originalText'], 'New');
+        expect(await index.readAsString(), '{');
+      });
+    });
 
     test('JSON and QR copies retain editable text without local text entries',
         () async {
@@ -150,6 +308,11 @@ void main() {
                 isTrue);
             final updated = await helper.readFromFile(name);
             expect(updated['messages'], badge['messages']);
+            expect(updated['customCliparts'], {
+              '<<$index>>': [
+                [1, 0, 1]
+              ]
+            });
           }
           expect(images.clipartsCache, hasLength(2));
         });
@@ -174,6 +337,7 @@ void main() {
 
         // A filesystem error after the clipart write must roll it back too.
         data['originalText'] = '<<60>>';
+        data['customCliparts'].remove('<<61>>');
         expect(
             await helper.importBadgeFromJson({
               'name': 'x' * 300,
@@ -197,10 +361,12 @@ void main() {
         images.imageCache = {0: null};
         await helper.loadImageCacheFromFiles();
         const text = 'A<<01>>';
-        final expected =
-            await SavedBadgeProvider().converters.messageTohex(text, false);
+        const expected = ['00386cc6c6fec6c6c6c600', '0000000000500000000000'];
+        expect(await SavedBadgeProvider().converters.messageTohex(text, false),
+            expected);
         final old = File('${dir.path}/Old.json');
         final data = jsonDecode(badge);
+        data['messages'][0]['invert'] = false;
         data['messages'][0]['text'] = expected;
         final content = jsonEncode(data);
         await old.writeAsString(content);
@@ -224,6 +390,17 @@ void main() {
         expect(await old.readAsString(), content);
         expect(await original.readAsString(), '[[1,0,1]]');
         expect(images.clipartsCache, hasLength(2));
+
+        // With the original deleted its ID now belongs to a different image.
+        await original.delete();
+        images.imageCache = {0: null};
+        await helper.loadImageCacheFromFiles();
+        final (safe, _, _) =
+            await BadgeLoaderHelper.loadBadgeDataAndText('Old.json');
+        expect(safe, 'A?');
+        expect(await save('Old', safe, overwrite: true), isTrue);
+        final updated = await helper.readFromFile('Old.json');
+        expect(updated.containsKey('customCliparts'), isFalse);
       });
     });
 

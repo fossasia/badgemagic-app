@@ -32,7 +32,8 @@ class SaveBadgeDialog extends StatelessWidget {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
     SavedBadgeProvider savedBadgeProvider = SavedBadgeProvider();
     TextEditingController badgeNameController = TextEditingController();
-    badgeNameController.text = '${l10n.badge} ${DateTime.now().toString()}';
+    badgeNameController.text =
+        '${l10n.badge} ${DateTime.now().toString().replaceAll(':', '-')}';
 
     badgeNameController.selection = TextSelection(
       baseOffset: 0,
