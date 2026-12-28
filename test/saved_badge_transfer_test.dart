@@ -4,11 +4,13 @@ import 'package:badgemagic/l10n/app_localizations.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/badge_scan_provider.dart';
+import 'package:badgemagic/providers/badge_slot_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/service_locator.dart';
 import 'package:badgemagic/view/save_badge_screen.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog_controller.dart';
+import 'package:badgemagic/view/widgets/saved_badge_listview.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -182,6 +184,12 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     }
     expect(find.byType(SnackBar), findsNothing);
+    final selection = tester
+        .element(find.byType(BadgeListView))
+        .read<BadgeSlotProvider>()
+        .selectedBadges;
+    expect(selection, hasLength(2));
+    expect(selection, contains('renamed.json'));
 
     await tester.tap(transferButton);
     await settle(tester);
