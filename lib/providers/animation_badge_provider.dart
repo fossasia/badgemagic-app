@@ -498,7 +498,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
         marquee,
         invert,
         speedMap[speed],
-        animationMap[getAnimationIndex() ?? 0],
+        modeValueMap[getAnimationIndex() ?? 0],
         null,
       );
 
