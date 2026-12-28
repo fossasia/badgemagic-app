@@ -1,13 +1,11 @@
-import 'dart:io';
-
 import 'package:badgemagic/others/file_helper.dart';
+import 'package:badgemagic/others/file_storage.dart';
 import 'package:badgemagic/constants.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get_it/get_it.dart';
-import 'package:path_provider/path_provider.dart';
 
 class RenameBadgeDialog extends StatefulWidget {
   final String currentFilename;
@@ -52,8 +50,9 @@ class _RenameBadgeDialogState extends State<RenameBadgeDialog> {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
     final newName = _nameController.text.trim();
 
-    if (newName.isEmpty) {
-      setState(() => _errorText = l10n.badgeNameEmpty);
+    if (!FileStorage.isValidBadgeName(newName)) {
+      setState(() => _errorText =
+          newName.isEmpty ? l10n.badgeNameEmpty : l10n.pleaseEnterNewBadgeName);
       return;
     }
 
@@ -65,27 +64,6 @@ class _RenameBadgeDialogState extends State<RenameBadgeDialog> {
       return;
     }
 
-    final directory = await getApplicationDocumentsDirectory();
-    final dirList = Directory(directory.path).listSync();
-    final existingNames = dirList
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.json'))
-        .map((f) {
-      final base = f.path.split(Platform.pathSeparator).last;
-      return base.substring(0, base.length - 5);
-    }).toList();
-
-    final isDuplicate = existingNames.any(
-      (name) =>
-          name.toLowerCase() == newName.toLowerCase() &&
-          name.toLowerCase() != currentName.toLowerCase(),
-    );
-
-    if (isDuplicate) {
-      setState(() => _errorText = l10n.badgeAlreadyExists);
-      return;
-    }
-
     setState(() {
       _errorText = null;
       _isLoading = true;
@@ -93,10 +71,7 @@ class _RenameBadgeDialogState extends State<RenameBadgeDialog> {
 
     final success =
         await FileHelper().renameBadge(widget.currentFilename, newName);
-
     if (!mounted) return;
-    setState(() => _isLoading = false);
-
     if (success) {
       final updatedEntry = MapEntry('$newName.json', widget.badgeData.value);
       await widget.refreshBadgesCallback(updatedEntry);
@@ -113,11 +88,19 @@ class _RenameBadgeDialogState extends State<RenameBadgeDialog> {
       );
       Navigator.of(context).pop();
     } else {
+      var error = l10n.couldNotRenameBadge;
+      try {
+        final duplicate = await FileStorage.matchingBadgeName(newName,
+            excluding: widget.currentFilename);
+        if (duplicate != null) error = l10n.badgeAlreadyExists;
+      } catch (_) {
+        // Keep the rename error if the directory itself is unavailable.
+      }
       if (!mounted) return;
-      setState(
-        () => _errorText =
-            GetIt.instance.get<LocalizationService>().l10n.couldNotRenameBadge,
-      );
+      setState(() {
+        _isLoading = false;
+        _errorText = error;
+      });
     }
   }
 

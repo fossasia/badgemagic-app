@@ -89,24 +89,31 @@ class _DrawBadgeState extends State<DrawBadge> {
 
     List<String> hexString = Converters.convertBitmapToLEDHex(badgeGrid, false);
 
-    if (widget.isSavedCard!) {
-      await fileHelper.updateBadgeText(widget.filename!, hexString);
-    } else if (widget.isSavedClipart!) {
-      await fileHelper.updateClipart(widget.filename!, badgeGrid);
-    } else {
-      if (!mounted) return;
-      String? customName = await showSaveClipartNameDialog(context);
+    try {
+      if (widget.isSavedCard!) {
+        await fileHelper.updateBadgeText(widget.filename!, hexString);
+      } else if (widget.isSavedClipart!) {
+        if (!await fileHelper.updateClipart(widget.filename!, badgeGrid)) {
+          ToastUtils().showToast(l10n.failedToSaveBadge);
+          return;
+        }
+      } else {
+        if (!mounted) return;
+        String? customName = await showSaveClipartNameDialog(context);
 
-      if (customName == null || customName.isEmpty) {
-        return;
+        if (customName == null || customName.isEmpty) {
+          return;
+        }
+
+        await fileHelper.saveImageWithName(
+            drawToggle.getDrawViewGrid(), customName);
       }
 
-      await fileHelper.saveImageWithName(
-          drawToggle.getDrawViewGrid(), customName);
+      await fileHelper.generateClipartCache();
+      ToastUtils().showToast(l10n.clipartSavedSuccessfully);
+    } catch (_) {
+      ToastUtils().showToast(l10n.failedToSaveBadge);
     }
-
-    await fileHelper.generateClipartCache();
-    ToastUtils().showToast(l10n.clipartSavedSuccessfully);
   }
 
   Future<void> _importImage() async {

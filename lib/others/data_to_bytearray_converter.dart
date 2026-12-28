@@ -2,7 +2,7 @@ import 'package:badgemagic/models/data.dart';
 import 'package:badgemagic/others/byte_array_utils.dart';
 
 class DataToByteArrayConverter {
-  var maxMessages = 8;
+  static const maxMessages = 8;
   var packetStart = "77616E670000";
   var packetByteSize = 16;
 
