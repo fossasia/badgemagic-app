@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:badgemagic/view/widgets/rename_badge_dialog.dart';
+import 'package:badgemagic/view/widgets/save_badge_card.dart';
 
 void main() {
   late InlineImageProvider images;
@@ -65,18 +67,43 @@ void main() {
     final nameFinder = find.text('My first workshop badge');
     expect(nameFinder, findsOneWidget);
 
+    final nameBoxWidth =
+        tester.getSize(find.byKey(const Key('badge_name_box'))).width;
+    final actionRowWidth =
+        tester.getSize(find.byKey(const Key('badge_action_row'))).width;
+    expect(nameBoxWidth, equals(actionRowWidth));
+
     final Text textWidget = tester.widget<Text>(nameFinder);
+    expect(textWidget.maxLines, isNull);
+    expect(textWidget.overflow, isNull);
+
     final textPainter = TextPainter(
-      text: TextSpan(text: textWidget.data, style: textWidget.style),
-      maxLines: textWidget.maxLines,
+      text: TextSpan(
+        text: textWidget.data,
+        style: DefaultTextStyle.of(tester.element(nameFinder))
+            .style
+            .merge(textWidget.style),
+      ),
       textDirection: TextDirection.ltr,
     )..layout(maxWidth: tester.getSize(nameFinder).width);
-    expect(textPainter.didExceedMaxLines, isFalse);
+    expect(tester.getSize(nameFinder).height,
+        greaterThanOrEqualTo(textPainter.height - 0.1));
     textPainter.dispose();
 
     expect(find.byIcon(Icons.drive_file_rename_outline), findsOneWidget);
     expect(find.byIcon(Icons.edit), findsOneWidget);
     expect(find.byIcon(Icons.edit_outlined), findsNothing);
+
+    // Enter selection mode via long-press and verify tapping name box toggles selection instead of opening RenameBadgeDialog.
+    await tester.longPress(find.byType(SaveBadgeCard));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.widget<SaveBadgeCard>(find.byType(SaveBadgeCard)).isSelected,
+        isTrue);
+    await tester.tap(find.byKey(const Key('badge_name_box')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byType(RenameBadgeDialog), findsNothing);
+    expect(tester.widget<SaveBadgeCard>(find.byType(SaveBadgeCard)).isSelected,
+        isFalse);
 
     await tester.pumpWidget(const SizedBox());
   });

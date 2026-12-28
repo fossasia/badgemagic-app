@@ -67,58 +67,68 @@ class SaveBadgeCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            InkWell(
-              onTap: () {
-                showDialog<void>(
-                  context: context,
-                  builder: (_) => RenameBadgeDialog(
-                    currentFilename: badgeData.key,
-                    badgeData: badgeData,
-                    refreshBadgesCallback: refreshBadgesCallback,
+            Consumer<BadgeSlotProvider>(
+              builder: (context, selectionProvider, _) {
+                final isSelectionMode =
+                    selectionProvider.selectedBadges.isNotEmpty;
+                return InkWell(
+                  onTap: isSelectionMode
+                      ? onTap
+                      : () {
+                          showDialog<void>(
+                            context: context,
+                            builder: (_) => RenameBadgeDialog(
+                              currentFilename: badgeData.key,
+                              badgeData: badgeData,
+                              refreshBadgesCallback: refreshBadgesCallback,
+                            ),
+                          );
+                        },
+                  onLongPress: onLongPress,
+                  borderRadius: BorderRadius.circular(AppRadius.small.r),
+                  child: Container(
+                    key: const Key('badge_name_box'),
+                    width: double.infinity,
+                    padding:
+                        EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
+                    decoration: BoxDecoration(
+                      border: Border.all(
+                        color: Colors.grey.shade400,
+                        width: 1,
+                      ),
+                      borderRadius: BorderRadius.circular(AppRadius.small.r),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            badgeData.key.endsWith('.json')
+                                ? badgeData.key
+                                    .substring(0, badgeData.key.length - 5)
+                                : badgeData.key,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                            softWrap: true,
+                          ),
+                        ),
+                        SizedBox(width: 8.w),
+                        Icon(
+                          Icons.drive_file_rename_outline,
+                          size: 18,
+                          color: Colors.grey.shade600,
+                        ),
+                      ],
+                    ),
                   ),
                 );
               },
-              borderRadius: BorderRadius.circular(AppRadius.small.r),
-              child: Container(
-                width: double.infinity,
-                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
-                decoration: BoxDecoration(
-                  border: Border.all(
-                    color: Colors.grey.shade400,
-                    width: 1,
-                  ),
-                  borderRadius: BorderRadius.circular(AppRadius.small.r),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        badgeData.key.endsWith('.json')
-                            ? badgeData.key
-                                .substring(0, badgeData.key.length - 5)
-                            : badgeData.key,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                        ),
-                        softWrap: true,
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 2,
-                      ),
-                    ),
-                    SizedBox(width: 8.w),
-                    Icon(
-                      Icons.drive_file_rename_outline,
-                      size: 18,
-                      color: Colors.grey.shade600,
-                    ),
-                  ],
-                ),
-              ),
             ),
             SizedBox(height: 4.h),
             Consumer<SavedBadgeProvider>(
               builder: (context, provider, widget) => Row(
+                key: const Key('badge_action_row'),
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   IconButton(
