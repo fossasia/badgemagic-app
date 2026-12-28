@@ -162,6 +162,36 @@ void main() {
       }, () => MockClient((_) => Completer<http.Response>().future));
     });
 
+    for (final online in [true, false]) {
+      testWidgets(
+          'ignores a ${online ? 'successful' : 'failed'} check after the badge '
+          'model was changed', (tester) async {
+        final gate = Completer<void>();
+        await http.runWithClient(() async {
+          await pumpSettings(tester);
+          await tapAndWait(tester, 'Check for Updates');
+
+          await tapAndWait(tester, HardwareVariant.usbC4Key.label);
+          await tester.tap(find.text(HardwareVariant.microUsb2Key.label).last);
+          await tester.pump(const Duration(milliseconds: 500));
+
+          gate.complete();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 500));
+
+          expect(find.text('New Firmware Available'), findsNothing);
+          expect(find.text(_checkFailed), findsNothing);
+          expect(find.byType(CircularProgressIndicator), findsNothing);
+        },
+            () => MockClient((_) async {
+                  await gate.future;
+                  return online
+                      ? _release(['badgemagic-ch582-usb-c-4key.bin'])
+                      : _offline();
+                }));
+      });
+    }
+
     testWidgets('still says when there is no new firmware', (tester) async {
       await http.runWithClient(() async {
         await pumpSettings(tester);

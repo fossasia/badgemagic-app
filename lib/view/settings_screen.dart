@@ -183,7 +183,8 @@ class SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _handleManualUpdateCheck() async {
-    if (_selectedHardwareVariant == null) {
+    final variant = _selectedHardwareVariant;
+    if (variant == null) {
       _showSelectBadgeDialog();
       return;
     }
@@ -197,7 +198,7 @@ class SettingsScreenState extends State<SettingsScreen> {
     Map<String, dynamic>? updateInfo;
     bool checkFailed = false;
     try {
-      updateInfo = await _flasher.checkForUpdates(_selectedHardwareVariant!);
+      updateInfo = await _flasher.checkForUpdates(variant);
     } catch (e) {
       logger.e('Firmware update check failed: $e');
       checkFailed = true;
@@ -206,6 +207,8 @@ class SettingsScreenState extends State<SettingsScreen> {
     if (mounted) {
       setState(() {
         _isCheckingUpdate = false;
+        // The badge model was changed during the check, so the result is stale.
+        if (variant != _selectedHardwareVariant) return;
         if (updateInfo != null) {
           _availableUpdate = updateInfo;
           viaUSB = (Platform.isAndroid || Platform.isLinux) &&
