@@ -228,7 +228,13 @@ class FileHelper {
     }
   }
 
-  Future<void> saveBadgeData(Data data, String filename, bool invert) async {
+  /// Whether [name] contains a path separator, which cannot be part of a
+  /// badge file name.
+  static bool hasPathSeparator(String name) =>
+      name.contains('/') || name.contains('\\');
+
+  /// Saves [data] as `[filename].json` and returns whether it was written.
+  Future<bool> saveBadgeData(Data data, String filename, bool invert) async {
     try {
       Map<String, dynamic> jsonData = data.toJson();
       jsonData['messages'][0]['invert'] = invert;
@@ -244,8 +250,10 @@ class FileHelper {
       _updateSavedBadgeCache(filename, jsonData);
 
       logger.i('Data saved to $filePath');
+      return true;
     } catch (e) {
       logger.i('Error saving data: $e');
+      return false;
     }
   }
 

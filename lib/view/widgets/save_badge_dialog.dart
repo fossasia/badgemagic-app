@@ -2,6 +2,7 @@ import 'package:badgemagic/constants.dart';
 import 'package:badgemagic/others/toast_utils.dart';
 import 'package:badgemagic/badge_effect/flash_effect.dart';
 import 'package:badgemagic/badge_effect/marquee_effect.dart';
+import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/saved_badge_provider.dart';
 import 'package:badgemagic/providers/speed_dial_provider.dart';
@@ -107,8 +108,16 @@ class SaveBadgeDialog extends StatelessWidget {
                     )),
                 TextButton(
                   onPressed: () async {
-                    final directory = await getApplicationDocumentsDirectory();
                     final trimmedBadgeName = badgeNameController.text.trim();
+                    if (trimmedBadgeName.isEmpty) {
+                      ToastUtils().showToast(l10n.badgeNameEmpty);
+                      return;
+                    }
+                    if (FileHelper.hasPathSeparator(trimmedBadgeName)) {
+                      ToastUtils().showToast(l10n.badgeNameInvalidCharacters);
+                      return;
+                    }
+                    final directory = await getApplicationDocumentsDirectory();
                     final filePath = '${directory.path}/$trimmedBadgeName.json';
                     final file = File(filePath);
 
@@ -159,7 +168,7 @@ class SaveBadgeDialog extends StatelessWidget {
                         ToastUtils().showToast(l10n.pleaseEnterNewBadgeName);
                         return;
                       } else if (result == 'update') {
-                        savedBadgeProvider.saveBadgeData(
+                        final saved = await savedBadgeProvider.saveBadgeData(
                           badgeNameController.text,
                           textController.text,
                           animationProvider.isEffectActive(FlashEffect()),
@@ -168,6 +177,11 @@ class SaveBadgeDialog extends StatelessWidget {
                           speed.getOuterValue(),
                           animationProvider.getAnimationIndex() ?? 1,
                         );
+                        if (!context.mounted) return;
+                        if (!saved) {
+                          ToastUtils().showToast(l10n.couldNotSaveBadge);
+                          return;
+                        }
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                               content: Text(l10n.badgeUpdatedSuccessfully)),
@@ -220,7 +234,7 @@ class SaveBadgeDialog extends StatelessWidget {
                         final existingFile = File(existingFilePath);
                         await existingFile.writeAsString('');
                         if (!context.mounted) return;
-                        savedBadgeProvider.saveBadgeData(
+                        final saved = await savedBadgeProvider.saveBadgeData(
                           caseInsensitiveMatch.substring(
                               0, caseInsensitiveMatch.length - 5),
                           textController.text,
@@ -230,6 +244,11 @@ class SaveBadgeDialog extends StatelessWidget {
                           speed.getOuterValue(),
                           animationProvider.getAnimationIndex() ?? 1,
                         );
+                        if (!context.mounted) return;
+                        if (!saved) {
+                          ToastUtils().showToast(l10n.couldNotSaveBadge);
+                          return;
+                        }
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                               content: Text(l10n.badgeUpdatedSuccessfully)),
@@ -247,7 +266,7 @@ class SaveBadgeDialog extends StatelessWidget {
                       }
                     } else {
                       if (!context.mounted) return;
-                      savedBadgeProvider.saveBadgeData(
+                      final saved = await savedBadgeProvider.saveBadgeData(
                         badgeNameController.text,
                         textController.text,
                         animationProvider.isEffectActive(FlashEffect()),
@@ -256,6 +275,11 @@ class SaveBadgeDialog extends StatelessWidget {
                         speed.getOuterValue(),
                         animationProvider.getAnimationIndex() ?? 1,
                       );
+                      if (!context.mounted) return;
+                      if (!saved) {
+                        ToastUtils().showToast(l10n.couldNotSaveBadge);
+                        return;
+                      }
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text(l10n.badgeSavedSuccessfully)),
                       );
