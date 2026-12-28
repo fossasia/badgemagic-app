@@ -159,15 +159,21 @@ class SaveBadgeDialog extends StatelessWidget {
                         ToastUtils().showToast(l10n.pleaseEnterNewBadgeName);
                         return;
                       } else if (result == 'update') {
-                        savedBadgeProvider.saveBadgeData(
-                          badgeNameController.text,
+                        final saved = await savedBadgeProvider.saveBadgeData(
+                          trimmedBadgeName,
                           textController.text,
                           animationProvider.isEffectActive(FlashEffect()),
                           animationProvider.isEffectActive(MarqueeEffect()),
                           isInverse,
                           speed.getOuterValue(),
                           animationProvider.getAnimationIndex() ?? 1,
+                          overwrite: true,
                         );
+                        if (!context.mounted) return;
+                        if (!saved) {
+                          ToastUtils().showToast(l10n.failedToSaveBadge);
+                          return;
+                        }
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                               content: Text(l10n.badgeUpdatedSuccessfully)),
@@ -215,12 +221,7 @@ class SaveBadgeDialog extends StatelessWidget {
                         ToastUtils().showToast(l10n.pleaseEnterNewBadgeName);
                         return;
                       } else if (result == 'update') {
-                        final existingFilePath =
-                            '${directory.path}/$caseInsensitiveMatch';
-                        final existingFile = File(existingFilePath);
-                        await existingFile.writeAsString('');
-                        if (!context.mounted) return;
-                        savedBadgeProvider.saveBadgeData(
+                        final saved = await savedBadgeProvider.saveBadgeData(
                           caseInsensitiveMatch.substring(
                               0, caseInsensitiveMatch.length - 5),
                           textController.text,
@@ -229,7 +230,13 @@ class SaveBadgeDialog extends StatelessWidget {
                           isInverse,
                           speed.getOuterValue(),
                           animationProvider.getAnimationIndex() ?? 1,
+                          overwrite: true,
                         );
+                        if (!context.mounted) return;
+                        if (!saved) {
+                          ToastUtils().showToast(l10n.failedToSaveBadge);
+                          return;
+                        }
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                               content: Text(l10n.badgeUpdatedSuccessfully)),
@@ -247,8 +254,8 @@ class SaveBadgeDialog extends StatelessWidget {
                       }
                     } else {
                       if (!context.mounted) return;
-                      savedBadgeProvider.saveBadgeData(
-                        badgeNameController.text,
+                      final saved = await savedBadgeProvider.saveBadgeData(
+                        trimmedBadgeName,
                         textController.text,
                         animationProvider.isEffectActive(FlashEffect()),
                         animationProvider.isEffectActive(MarqueeEffect()),
@@ -256,6 +263,11 @@ class SaveBadgeDialog extends StatelessWidget {
                         speed.getOuterValue(),
                         animationProvider.getAnimationIndex() ?? 1,
                       );
+                      if (!context.mounted) return;
+                      if (!saved) {
+                        ToastUtils().showToast(l10n.failedToSaveBadge);
+                        return;
+                      }
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text(l10n.badgeSavedSuccessfully)),
                       );

@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:badgemagic/storage/badge_text_storage.dart';
 import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/models/data.dart';
 import 'package:badgemagic/providers/badge_message_provider.dart'
@@ -33,11 +32,12 @@ class BadgeLoaderHelper {
       final textFilename = badgeFilename.endsWith('.json')
           ? badgeFilename
           : '$badgeFilename.json';
-      badgeText = await BadgeTextStorage.getOriginalText(textFilename);
+      final helper = FileHelper();
+      badgeText = await helper.editableBadgeText(textFilename, savedData);
       if (badgeText.isEmpty) {
         badgeText = "Hello";
       }
-      badgeData = FileHelper().jsonToData(savedData);
+      badgeData = helper.jsonToData(savedData);
       return (badgeText, badgeData, savedData);
     } catch (e) {
       rethrow;
