@@ -73,8 +73,6 @@ class _VectorGridViewState extends State<VectorGridView> {
   late final TextEditingController _messageController;
   Set<int> _selectedIndices = {};
 
-  static final RegExp _placeholderRegExp = RegExp(r'<<(\d+)>>');
-
   @override
   void initState() {
     super.initState();
@@ -87,9 +85,10 @@ class _VectorGridViewState extends State<VectorGridView> {
   }
 
   void _updateSelectionFromText() {
-    final indices = _placeholderRegExp
+    final indices = InlineImageProvider.placeholderPattern
         .allMatches(_messageController.text)
-        .map((m) => int.parse(m.group(1)!))
+        .map((m) => int.tryParse(m[1]!))
+        .whereType<int>()
         .toSet();
     if (!setEquals(indices, _selectedIndices)) {
       setState(() {
@@ -127,12 +126,11 @@ class _VectorGridViewState extends State<VectorGridView> {
 
     final allKeys = inlineImageProvider.imageCache.keys.toList();
 
-    final savedKeys = allKeys.whereType<List>().toList()
-      ..sort((a, b) {
-        final aId = a.isNotEmpty ? a.first.toString() : '';
-        final bId = b.isNotEmpty ? b.first.toString() : '';
-        return bId.compareTo(aId);
-      });
+    final savedKeys = allKeys
+        .whereType<List>()
+        .where((key) => key.first is String)
+        .toList()
+      ..sort((a, b) => (b.first as String).compareTo(a.first));
 
     final defaultKeys = allKeys
         .whereType<int>()

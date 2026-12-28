@@ -1,5 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:badgemagic/others/byte_array_utils.dart';
@@ -7,27 +5,15 @@ import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/others/image_utils.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
 
 class InlineImageProvider extends ChangeNotifier {
+  static final placeholderPattern = RegExp(r'<<(\d+)>>');
+
+  static String placeholderFor(int index) =>
+      '<<${index.toString().padLeft(2, '0')}>>';
+
   Future<void> reloadSavedBadgeCache() async {
-    final directory = await getApplicationDocumentsDirectory();
-    final files = directory.listSync();
-    final badgeFiles = files
-        .whereType<File>()
-        .where((file) =>
-            file.path.endsWith('.json') &&
-            !file.path.endsWith('badge_original_texts.json'))
-        .toList();
-    List<MapEntry<String, Map<String, dynamic>>> badgeList = [];
-    for (final file in badgeFiles) {
-      final contents = await file.readAsString();
-      try {
-        final data = json.decode(contents) as Map<String, dynamic>;
-        badgeList.add(MapEntry(file.uri.pathSegments.last, data));
-      } catch (_) {}
-    }
-    savedBadgeCache = badgeList;
+    await FileHelper.reloadBadges(this);
     notifyListeners();
   }
 
@@ -105,7 +91,25 @@ class InlineImageProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Object? clipartKey(String filename) => imageCache.keys
+      .whereType<List>()
+      .where((key) => key.length > 1 && key.first == filename)
+      .firstOrNull;
+
+  Object? imageKeyForIndex(int index) => imageCache.keys
+      .where((key) =>
+          key == index || (key is List && key.length > 1 && key[1] == index))
+      .firstOrNull;
+
+  // Library keys hold a filename. A badge can also supply its own pixels
+  // after the user removes the corresponding file from the library.
+  List<List<int>>? clipartPixels(List key) {
+    final source = key.first;
+    return source is List<List<int>> ? source : clipartsCache[source];
+  }
+
   void removeFromCache(String filename) {
+    clipartsCache.remove(filename);
     imageCache.removeWhere(
       (key, value) => key is List && key.isNotEmpty && key[0] == filename,
     );
@@ -136,7 +140,7 @@ class InlineImageProvider extends ChangeNotifier {
       index = key[1];
     }
     logger.d('Inserting image at index: $index');
-    String placeholder = index < 10 ? '<<0$index>>' : '<<$index>>';
+    final placeholder = placeholderFor(index);
     final target = activeFrameController ?? message;
     int cursorPos =
         target.selection.baseOffset == -1 ? 0 : target.selection.baseOffset;

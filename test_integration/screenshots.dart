@@ -48,7 +48,7 @@ void main() async {
       await tester.tap(speedTabText);
       await tester.pumpAndSettle();
 
-      final inputField = find.byType(ExtendedTextField);
+      final inputField = find.byType(ExtendedTextField).hitTestable();
       await tester.tap(inputField);
       await tester.pumpAndSettle();
       tester.testTextInput.enterText('Hello');
@@ -72,7 +72,8 @@ void main() async {
             (widget.child as Text).data == 'Save',
       );
       await tester.tap(saveBadgeButton);
-      await tester.pumpAndSettle();
+      // Saving can outlast the dialog animation on slower devices.
+      await pumpUntilFound(tester, inputField);
 
       await tester.tap(inputField);
       await tester.pumpAndSettle();
@@ -98,7 +99,7 @@ void main() async {
       final targetCard = gridViewCard.at(18);
       await tester.tap(targetCard);
       await tester.pumpAndSettle();
-      await tester.tap(prefixIcon);
+      await tester.tap(find.byIcon(Icons.close));
       await tester.pumpAndSettle();
 
       final effectsTabText = find.text('Effects');
@@ -113,9 +114,9 @@ void main() async {
       await tester.pumpAndSettle();
 
       await tester.tap(saveBadgeButton);
-      await tester.pumpAndSettle();
 
-      final invertEffectContainer = find.text('Invert');
+      final invertEffectContainer = find.text('Invert').hitTestable();
+      await pumpUntilFound(tester, invertEffectContainer);
       await tester.tap(invertEffectContainer);
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();

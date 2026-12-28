@@ -804,7 +804,7 @@ class _HomeScreenState extends State<HomeScreen>
         baseFilename = baseFilename.substring(0, baseFilename.length - 5);
       }
 
-      await savedBadgeProvider.updateBadgeData(
+      final saved = await savedBadgeProvider.saveBadgeData(
         baseFilename,
         inlineImageController.text,
         animationProvider.isEffectActive(FlashEffect()),
@@ -812,8 +812,13 @@ class _HomeScreenState extends State<HomeScreen>
         animationProvider.isEffectActive(InvertLEDEffect()),
         speedDialProvider.getOuterValue(),
         animationProvider.getAnimationIndex() ?? 1,
+        overwrite: true,
       );
 
+      if (!saved) {
+        ToastUtils().showToast(l10n.failedToSaveBadge);
+        return;
+      }
       ToastUtils().showToast(l10n.badgeUpdatedSuccessfully);
       if (!mounted) return;
       Navigator.pushNamedAndRemoveUntil(

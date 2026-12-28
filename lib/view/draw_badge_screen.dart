@@ -90,7 +90,12 @@ class _DrawBadgeState extends State<DrawBadge> {
     List<String> hexString = Converters.convertBitmapToLEDHex(badgeGrid, false);
 
     if (widget.isSavedCard!) {
-      await fileHelper.updateBadgeText(widget.filename!, hexString);
+      try {
+        await fileHelper.updateBadgeText(widget.filename!, hexString);
+      } catch (_) {
+        ToastUtils().showToast(l10n.failedToSaveBadge);
+        return;
+      }
     } else if (widget.isSavedClipart!) {
       await fileHelper.updateClipart(widget.filename!, badgeGrid);
     } else {

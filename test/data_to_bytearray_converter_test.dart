@@ -6,10 +6,35 @@ import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/others/byte_array_utils.dart';
 import 'package:badgemagic/others/converters.dart';
 import 'package:badgemagic/others/data_to_bytearray_converter.dart';
+import 'package:badgemagic/providers/font_provider.dart';
 import 'package:badgemagic/providers/service_locator.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  setUpAll(setupLocator);
+
+  test('remapped clipart IDs render the same with either font path', () async {
+    final converter = Converters();
+    final images = converter.controllerData;
+    final font = getIt<FontProvider>();
+    addTearDown(() {
+      font.changeFont(null);
+      images.imageCache.clear();
+      images.clipartsCache.clear();
+    });
+    images.clipartsCache['symbol.json'] = [
+      [1, 0, 1]
+    ];
+    images.imageCache[['symbol.json', 60]] = null;
+    const expected = ['0000000000500000000000'];
+    expect(await converter.messageTohex('<<60>>', false), expected);
+    images.imageCache.clear();
+    images.imageCache[['symbol.json', 100]] = null;
+    expect(await converter.messageTohex('<<100>>', false), expected);
+    font.changeFont('Test');
+    expect(await converter.messageTohex('<<100>>', false), expected);
+  });
+
   test('result should start with 77616E670000', () {
     DataToByteArrayConverter converter = DataToByteArrayConverter();
     var data = Data(messages: [
@@ -34,7 +59,6 @@ void main() {
   test(
       "flash should contain 8 bits, each bit representing the flash value of each message, 1 when flash is enabled, 0 otherwise",
       () async {
-    setupLocator();
     Converters converters = Converters();
     DataToByteArrayConverter converter = DataToByteArrayConverter();
     var data = Data(messages: [

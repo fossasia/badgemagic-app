@@ -143,7 +143,7 @@ class SavedClipartListView extends StatelessWidget {
                     onPressed: () async {
                       final value = await _showDeleteDialog(context);
                       if (value) {
-                        await file.deleteFile(fileName);
+                        if (!await file.deleteFile(fileName)) return;
                         await refreshClipartCallback(fileName);
                       }
                     },

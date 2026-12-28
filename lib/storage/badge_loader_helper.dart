@@ -1,11 +1,9 @@
-import 'dart:convert';
-import 'dart:io';
-import 'package:badgemagic/storage/badge_text_storage.dart';
+import 'package:badgemagic/storage/badge_storage.dart';
 import 'package:badgemagic/others/file_helper.dart';
+import 'package:badgemagic/others/file_storage.dart';
 import 'package:badgemagic/models/data.dart';
 import 'package:badgemagic/providers/badge_message_provider.dart'
     show modeValueMap;
-import 'package:path_provider/path_provider.dart';
 
 /// Helper class for loading and parsing badge data and original text from disk.
 /// This class centralizes logic-heavy operations for badge editing, keeping UI code clean and testable.
@@ -16,33 +14,15 @@ class BadgeLoaderHelper {
   /// Returns a tuple: (badgeText, Data object, savedData Map).
   /// Throws if the badge file is not found or cannot be parsed.
   static Future<(String, Data, Map<String, dynamic>?)> loadBadgeDataAndText(
-      String badgeFilename) async {
-    Map<String, dynamic>? savedData;
-    String badgeText = "";
-    Data? badgeData;
-    try {
-      final directory = await getApplicationDocumentsDirectory();
-      final filePath = '${directory.path}/$badgeFilename';
-      final file = File(filePath);
-      if (await file.exists()) {
-        final jsonString = await file.readAsString();
-        savedData = jsonDecode(jsonString) as Map<String, dynamic>;
-      } else {
-        throw Exception("Badge file not found: $filePath");
-      }
-      final textFilename = badgeFilename.endsWith('.json')
-          ? badgeFilename
-          : '$badgeFilename.json';
-      badgeText = await BadgeTextStorage.getOriginalText(textFilename);
-      if (badgeText.isEmpty) {
-        badgeText = "Hello";
-      }
-      badgeData = FileHelper().jsonToData(savedData);
-      return (badgeText, badgeData, savedData);
-    } catch (e) {
-      rethrow;
-    }
-  }
+          String badgeFilename) =>
+      FileStorage.transaction((_) async {
+        final filename = badgeFilename.endsWith('.json')
+            ? badgeFilename
+            : '$badgeFilename.json';
+        final badge = await BadgeStorage.read(filename);
+        final text = await FileHelper().editableBadgeText(filename, badge);
+        return (text.isEmpty ? 'Hello' : text, Data.fromJson(badge), badge);
+      });
 
   /// Parses the animation mode value from a badge message's mode field.
   ///
