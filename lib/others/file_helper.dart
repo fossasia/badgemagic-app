@@ -37,19 +37,25 @@ class FileHelper {
   }
 
   Future<bool> _writeClipart(String name, List<List<int>> pixels,
-          {bool editing = false}) =>
-      _files.run(() async {
-        final file = File(await FileStorage.filePath(name));
-        if (editing && !await file.exists()) return false;
-        final bytes = await imageUtils.convert2DListToUint8List(pixels);
-        final ids = await ClipartIndex.assign([name], _builtins);
-        await FileStorage.write(name, jsonEncode(pixels));
-        _cacheClipart(name, ids[name]!, pixels, bytes);
-        return true;
-      });
+      {bool editing = false}) async {
+    // Initialization itself queues the library load. Wait outside the queue.
+    if (!imageCacheProvider.isCacheInitialized) {
+      await imageCacheProvider.generateImageCache();
+    }
+    return _files.run(() async {
+      final file = File(await FileStorage.filePath(name));
+      if (editing && !await file.exists()) return false;
+      final bytes = await imageUtils.convert2DListToUint8List(pixels);
+      final ids = await ClipartIndex.assign(
+          [...imageCacheProvider.clipartsCache.keys, name], _builtins);
+      await FileStorage.write(name, jsonEncode(pixels));
+      _cacheClipart(name, ids[name]!, pixels, bytes);
+      return true;
+    });
+  }
 
-  Future<void> generateClipartCache() async {
-    imageCacheProvider.clipartsCache = {};
+  Future<Map<String, List<List<int>>>> _readCliparts() async {
+    final cliparts = <String, List<List<int>>>{};
     final directory = await getApplicationDocumentsDirectory();
     final List<FileSystemEntity> files = directory.listSync();
     for (var file in files) {
@@ -66,14 +72,14 @@ class FileHelper {
                 decodedData.cast<List<dynamic>>();
             List<List<int>> intImageData =
                 imageData.map((list) => list.cast<int>()).toList();
-            imageCacheProvider.clipartsCache[file.uri.pathSegments.last] =
-                intImageData;
+            cliparts[file.uri.pathSegments.last] = intImageData;
           }
         } catch (e) {
           logger.i('Error reading or decoding the file: $e');
         }
       }
     }
+    return cliparts;
   }
 
   Future<bool> updateClipart(String filename, List<List<int>> image) async {
@@ -88,22 +94,28 @@ class FileHelper {
   }
 
   Future<void> loadImageCacheFromFiles() => _files.run(() async {
-        await generateClipartCache();
+        final cliparts = await _readCliparts();
         await getBadgeDataFiles();
         final directory = await getApplicationDocumentsDirectory();
-        final names = imageCacheProvider.clipartsCache.keys.toList();
+        final names = cliparts.keys.toList();
         final dates = {
           for (final name in names)
             name: File('${directory.path}/$name').lastModifiedSync()
         };
         names.sort((a, b) => dates[b]!.compareTo(dates[a]!));
-        final ids = await ClipartIndex.assign(names, _builtins);
-        imageCacheProvider.imageCache.removeWhere((key, _) => key is List);
+        final ids = await ClipartIndex.assign(names, _builtins, loading: true);
+        final images = <Object, Uint8List>{};
         for (final name in names) {
-          final image = imageCacheProvider.clipartsCache[name]!;
-          final bytes = await imageUtils.convert2DListToUint8List(image);
-          _cacheClipart(name, ids[name]!, image, bytes);
+          images[[name, ids[name]!]] =
+              await imageUtils.convert2DListToUint8List(cliparts[name]!);
         }
+        // Expose a clipart only once its picker entry is ready.
+        imageCacheProvider.clipartsCache
+          ..clear()
+          ..addEntries(names.map((name) => MapEntry(name, cliparts[name])));
+        imageCacheProvider.imageCache
+          ..removeWhere((key, _) => key is List)
+          ..addAll(images);
         imageCacheProvider.notify();
       });
 

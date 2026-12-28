@@ -75,6 +75,7 @@ class InlineImageProvider extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       logger.e('Error loading asset manifest: $e');
+      rethrow;
     }
   }
 
@@ -134,7 +135,12 @@ class InlineImageProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> generateImageCache() async {
+  Future<void>? _loading;
+  Future<void> generateImageCache() =>
+      _loading ??= _generateImageCache().whenComplete(() => _loading = null);
+
+  Future<void> _generateImageCache() async {
+    isCacheInitialized = false;
     imageCache.clear();
     FileHelper fileHelper = FileHelper();
     await initVectors();
@@ -146,6 +152,7 @@ class InlineImageProvider extends ChangeNotifier {
       imageCache[x] = unit8List;
     }
     await fileHelper.loadImageCacheFromFiles();
+    isCacheInitialized = true;
     notifyListeners();
   }
 

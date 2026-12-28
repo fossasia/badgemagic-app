@@ -233,10 +233,53 @@ void main() {
     expect(await converter.messageTohex(text, false), expected);
   });
 
+  test(
+      'saving during startup waits for built-ins and publishes complete entries',
+      () async {
+    final helper = FileHelper();
+    await File('${documents.path}/data_existing.json').writeAsString('[[1]]');
+    var incomplete = false;
+    images.addListener(() {
+      incomplete |= images.clipartsCache.keys
+          .any((key) => images.clipartKey(key) == null);
+    });
+    final loading = images.generateImageCache();
+    expect(
+        await helper.saveImage([
+          [true, true]
+        ]),
+        isTrue);
+    await loading;
+    expect(incomplete, isFalse);
+    expect(images.vectors, isNotEmpty);
+    expect(images.imageCache.keys.whereType<List>().map((key) => key[1]),
+        [images.vectors.length, images.vectors.length + 1]);
+  });
+
+  test('index errors leave existing artwork readable and unchanged', () async {
+    final helper = FileHelper();
+    final artwork = File('${documents.path}/data_existing.json');
+    await artwork.writeAsString('[[1]]');
+    final index = File('${documents.path}/.clipart-ids');
+    await index.writeAsString('{');
+    await helper.loadImageCacheFromFiles();
+    expect(images.clipartKey('data_existing.json'), isNotNull);
+    expect(await index.readAsString(), '{');
+    await index.writeAsString('[null, "data_existing.json"]');
+    await Directory('${index.path}.tmp').create();
+    await File('${documents.path}/data_new.json').writeAsString('[[1,1]]');
+    await helper.loadImageCacheFromFiles();
+    expect(images.imageKeyForIndex(1), ['data_existing.json', 1]);
+    expect(images.imageKeyForIndex(2), ['data_new.json', 2]);
+    expect(await artwork.readAsString(), '[[1]]');
+    expect(await index.readAsString(), '[null, "data_existing.json"]');
+  });
+
   test('edits, deletion and reload preserve IDs even past 99', () async {
     final helper = FileHelper();
     Future<void> restart() async {
       images.imageCache = {for (var i = 0; i < 99; i++) i: null};
+      images.isCacheInitialized = true;
       await helper.loadImageCacheFromFiles();
     }
 
