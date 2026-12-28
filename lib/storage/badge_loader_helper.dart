@@ -33,11 +33,14 @@ class BadgeLoaderHelper {
       final textFilename = badgeFilename.endsWith('.json')
           ? badgeFilename
           : '$badgeFilename.json';
+      badgeData = FileHelper().jsonToData(savedData);
+      final bool isReadyMadeAnimation = badgeData.messages.length > 1 ||
+          (badgeData.messages.isNotEmpty &&
+              badgeData.messages[0].animationIndex != null);
       badgeText = await BadgeTextStorage.getOriginalText(textFilename);
-      if (badgeText.isEmpty) {
+      if (badgeText.isEmpty && !isReadyMadeAnimation) {
         badgeText = "Hello";
       }
-      badgeData = FileHelper().jsonToData(savedData);
       return (badgeText, badgeData, savedData);
     } catch (e) {
       rethrow;

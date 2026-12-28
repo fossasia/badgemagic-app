@@ -16,6 +16,8 @@ import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/badge_animation/ani_splitting.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/others/localization_service.dart';
+import 'package:badgemagic/providers/badge_message_provider.dart'
+    show BadgeMessageProvider;
 import 'package:get_it/get_it.dart';
 
 Map<int, Speed> speedMap = {
@@ -123,18 +125,48 @@ class SavedBadgeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void saveBadgeData(String filename, String message, bool isFlash,
-      bool isMarquee, bool isInvert, int? speed, int animation) async {
-    Data data = await getBadgeData(
+  Future<Data> _buildSaveData({
+    required String message,
+    required bool isFlash,
+    required bool isMarquee,
+    required bool isInvert,
+    required int? speed,
+    required int animation,
+    AnimationBadgeProvider? animationProvider,
+  }) async {
+    if (animationProvider != null &&
+        (animationProvider.isSpecialAnimationSelected() ||
+            animationProvider.isGifActive)) {
+      final readyMade = await animationProvider.captureReadyMadeAnimationData(
+        BadgeMessageProvider(),
+        speed ?? 1,
+      );
+      if (readyMade != null) return readyMade;
+    }
+    return getBadgeData(
       message,
       isFlash,
       isMarquee,
       isInvert,
       speedMap[speed] ?? Speed.one,
-      modeValueMap[animation]!,
+      modeValueMap[animation] ?? Mode.left,
+    );
+  }
+
+  Future<void> saveBadgeData(String filename, String message, bool isFlash,
+      bool isMarquee, bool isInvert, int? speed, int animation,
+      {AnimationBadgeProvider? animationProvider}) async {
+    Data data = await _buildSaveData(
+      message: message,
+      isFlash: isFlash,
+      isMarquee: isMarquee,
+      isInvert: isInvert,
+      speed: speed,
+      animation: animation,
+      animationProvider: animationProvider,
     );
 
-    fileHelper.saveBadgeData(data, filename, isInvert);
+    await fileHelper.saveBadgeData(data, filename, isInvert);
 
     await BadgeTextStorage.saveOriginalText('$filename.json', message);
 
@@ -142,7 +174,8 @@ class SavedBadgeProvider extends ChangeNotifier {
   }
 
   Future<void> updateBadgeData(String filename, String message, bool isFlash,
-      bool isMarquee, bool isInvert, int? speed, int animation) async {
+      bool isMarquee, bool isInvert, int? speed, int animation,
+      {AnimationBadgeProvider? animationProvider}) async {
     String cleanFilename = filename;
     if (cleanFilename.endsWith('.json')) {
       cleanFilename = cleanFilename.substring(0, cleanFilename.length - 5);
@@ -150,13 +183,14 @@ class SavedBadgeProvider extends ChangeNotifier {
 
     logger.i('Updating existing badge: $cleanFilename');
 
-    Data data = await getBadgeData(
-      message,
-      isFlash,
-      isMarquee,
-      isInvert,
-      speedMap[speed] ?? Speed.one,
-      modeValueMap[animation]!,
+    Data data = await _buildSaveData(
+      message: message,
+      isFlash: isFlash,
+      isMarquee: isMarquee,
+      isInvert: isInvert,
+      speed: speed,
+      animation: animation,
+      animationProvider: animationProvider,
     );
 
     try {
@@ -217,8 +251,36 @@ class SavedBadgeProvider extends ChangeNotifier {
 
   void savedBadgeAnimation(
       Map<String, dynamic> data, AnimationBadgeProvider aniProvider) {
+    aniProvider.clearGif();
     aniProvider.setAnimationMode(animationMap[0]);
     aniProvider.clearAllEffects();
+    try {
+      if (data.containsKey('messages') &&
+          data['messages'] is List &&
+          data['messages'].isNotEmpty &&
+          data['messages'][0] is Map<String, dynamic> &&
+          data['messages'][0].containsKey('mode')) {
+        final rawAnimIndex = data['messages'][0]['animationIndex'];
+        if (rawAnimIndex is int && animationMap.containsKey(rawAnimIndex)) {
+          aniProvider.setAnimationMode(animationMap[rawAnimIndex]);
+        } else {
+          final savedMode = Mode.fromHex(data['messages'][0]['mode']);
+          int modeValue = 0;
+          modeValueMap.forEach((key, value) {
+            if (value == savedMode) {
+              modeValue = key;
+            }
+          });
+          aniProvider.setAnimationMode(animationMap[modeValue]);
+        }
+      } else {
+        logger.w("Missing mode data, defaulting to left animation");
+        aniProvider.setAnimationMode(animationMap[0]);
+      }
+    } catch (e) {
+      logger.e("Error setting animation mode: $e");
+      aniProvider.setAnimationMode(animationMap[0]);
+    }
     try {
       if (data.containsKey('messages') &&
           data['messages'] is List &&
@@ -236,28 +298,6 @@ class SavedBadgeProvider extends ChangeNotifier {
     } catch (e) {
       logger.e("Error setting animation speed: $e");
       aniProvider.calculateDuration(1);
-    }
-    try {
-      if (data.containsKey('messages') &&
-          data['messages'] is List &&
-          data['messages'].isNotEmpty &&
-          data['messages'][0] is Map<String, dynamic> &&
-          data['messages'][0].containsKey('mode')) {
-        final savedMode = Mode.fromHex(data['messages'][0]['mode']);
-        int modeValue = 0;
-        modeValueMap.forEach((key, value) {
-          if (value == savedMode) {
-            modeValue = key;
-          }
-        });
-        aniProvider.setAnimationMode(animationMap[modeValue]);
-      } else {
-        logger.w("Missing mode data, defaulting to left animation");
-        aniProvider.setAnimationMode(animationMap[0]);
-      }
-    } catch (e) {
-      logger.e("Error setting animation mode: $e");
-      aniProvider.setAnimationMode(animationMap[0]);
     }
 
     try {
@@ -287,6 +327,22 @@ class SavedBadgeProvider extends ChangeNotifier {
     logger.i("Effects set are = ${aniProvider.getCurrentEffect}");
 
     try {
+      if (data.containsKey('messages') &&
+          data['messages'] is List &&
+          data['messages'].length > 1 &&
+          data['messages'][0] is Map<String, dynamic> &&
+          data['messages'][0]['animationIndex'] == null) {
+        final frames = (data['messages'] as List)
+            .whereType<Map<String, dynamic>>()
+            .where((m) => m['text'] is List)
+            .map((m) => hexStringToBool((m['text'] as List).join()))
+            .where((frame) => frame.isNotEmpty)
+            .toList();
+        if (frames.isNotEmpty) {
+          aniProvider.playGif(frames);
+          return;
+        }
+      }
       if (data.containsKey('messages') &&
           data['messages'] is List &&
           data['messages'].isNotEmpty &&

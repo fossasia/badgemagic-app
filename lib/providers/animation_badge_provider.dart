@@ -39,6 +39,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:badgemagic/badge_animation/ani_equalizer.dart';
 import 'package:badgemagic/badge_animation/ani_cycle.dart';
 import 'package:universal_ble/universal_ble.dart';
+import 'package:badgemagic/models/data.dart';
+import 'package:badgemagic/models/messages.dart';
 import 'package:badgemagic/models/mode.dart';
 import 'package:badgemagic/badge_animation/ani_gif.dart';
 import 'package:badgemagic/others/custom_transfers/gif_transfer.dart';
@@ -690,18 +692,27 @@ class AnimationBadgeProvider extends ChangeNotifier {
     BadgeMessageProvider badgeData,
     int speedLevel,
   ) async {
-    List<int>? payload;
+    final Data? capturedData =
+        await captureReadyMadeAnimationData(badgeData, speedLevel);
+    if (capturedData == null) return null;
+    final chunks = await DataTransferManager(capturedData).generateDataChunk();
+    if (chunks.isEmpty) return null;
+    return chunks.expand((chunk) => chunk).toList();
+  }
+
+  Future<Data?> captureReadyMadeAnimationData(
+    BadgeMessageProvider badgeData,
+    int speedLevel,
+  ) async {
+    Data? capturedData;
     Future<void> capture(DataTransferManager manager) async {
-      final chunks = await manager.generateDataChunk();
-      if (chunks.isNotEmpty) {
-        payload = chunks.expand((chunk) => chunk).toList();
-      }
+      capturedData = manager.data;
     }
 
     if (isGifActive && _gifFrames != null) {
       await transferGifAnimation(badgeData, _gifFrames!, speedLevel,
           sink: capture, skipAdapterCheck: true);
-      return payload;
+      return capturedData;
     }
 
     final int aniIndex = getAnimationIndex() ?? 0;
@@ -761,6 +772,23 @@ class AnimationBadgeProvider extends ChangeNotifier {
       default:
         return null;
     }
-    return payload;
+    if (capturedData != null &&
+        aniIndex >= 9 &&
+        aniIndex <= 21 &&
+        capturedData!.messages.isNotEmpty) {
+      final first = capturedData!.messages[0];
+      capturedData = Data(messages: [
+        Message(
+          text: first.text,
+          flash: first.flash,
+          marquee: first.marquee,
+          speed: first.speed,
+          mode: first.mode,
+          animationIndex: aniIndex,
+        ),
+        ...capturedData!.messages.skip(1),
+      ]);
+    }
+    return capturedData;
   }
 }

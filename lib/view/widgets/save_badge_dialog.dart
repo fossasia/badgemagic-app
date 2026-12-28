@@ -159,7 +159,7 @@ class SaveBadgeDialog extends StatelessWidget {
                         ToastUtils().showToast(l10n.pleaseEnterNewBadgeName);
                         return;
                       } else if (result == 'update') {
-                        savedBadgeProvider.saveBadgeData(
+                        await savedBadgeProvider.saveBadgeData(
                           badgeNameController.text,
                           textController.text,
                           animationProvider.isEffectActive(FlashEffect()),
@@ -167,7 +167,9 @@ class SaveBadgeDialog extends StatelessWidget {
                           isInverse,
                           speed.getOuterValue(),
                           animationProvider.getAnimationIndex() ?? 1,
+                          animationProvider: animationProvider,
                         );
+                        if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                               content: Text(l10n.badgeUpdatedSuccessfully)),
@@ -220,7 +222,7 @@ class SaveBadgeDialog extends StatelessWidget {
                         final existingFile = File(existingFilePath);
                         await existingFile.writeAsString('');
                         if (!context.mounted) return;
-                        savedBadgeProvider.saveBadgeData(
+                        await savedBadgeProvider.saveBadgeData(
                           caseInsensitiveMatch.substring(
                               0, caseInsensitiveMatch.length - 5),
                           textController.text,
@@ -229,7 +231,9 @@ class SaveBadgeDialog extends StatelessWidget {
                           isInverse,
                           speed.getOuterValue(),
                           animationProvider.getAnimationIndex() ?? 1,
+                          animationProvider: animationProvider,
                         );
+                        if (!context.mounted) return;
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                               content: Text(l10n.badgeUpdatedSuccessfully)),
@@ -247,7 +251,7 @@ class SaveBadgeDialog extends StatelessWidget {
                       }
                     } else {
                       if (!context.mounted) return;
-                      savedBadgeProvider.saveBadgeData(
+                      await savedBadgeProvider.saveBadgeData(
                         badgeNameController.text,
                         textController.text,
                         animationProvider.isEffectActive(FlashEffect()),
@@ -255,13 +259,13 @@ class SaveBadgeDialog extends StatelessWidget {
                         isInverse,
                         speed.getOuterValue(),
                         animationProvider.getAnimationIndex() ?? 1,
+                        animationProvider: animationProvider,
                       );
+                      if (!context.mounted) return;
                       ScaffoldMessenger.of(context).showSnackBar(
                         SnackBar(content: Text(l10n.badgeSavedSuccessfully)),
                       );
-                      if (context.mounted) {
-                        Navigator.of(context).pop();
-                      }
+                      Navigator.of(context).pop();
                     }
                   },
                   child: Text(

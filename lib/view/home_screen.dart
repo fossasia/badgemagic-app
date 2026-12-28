@@ -6,6 +6,7 @@ import 'package:badgemagic/communication/completed_state.dart';
 import 'package:badgemagic/communication/ng_command_state.dart';
 import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/storage/badge_loader_helper.dart';
+import 'package:badgemagic/others/byte_array_utils.dart';
 import 'package:badgemagic/others/converters.dart';
 import 'package:badgemagic/others/globals.dart';
 import 'package:badgemagic/others/image_utils.dart';
@@ -256,8 +257,26 @@ class _HomeScreenState extends State<HomeScreen>
         animationProvider.addEffect(effectMap[0]);
       }
 
-      int modeValue = BadgeLoaderHelper.parseAnimationMode(message.mode);
-      animationProvider.setAnimationMode(animationMap[modeValue]);
+      if (message.animationIndex != null &&
+          animationMap.containsKey(message.animationIndex)) {
+        animationProvider.clearGif();
+        inlineImageController.clear();
+        animationProvider
+            .setAnimationMode(animationMap[message.animationIndex!]);
+      } else if (badgeData.messages.length > 1) {
+        final frames = badgeData.messages
+            .map((m) => hexStringToBool(m.text.join()))
+            .where((frame) => frame.isNotEmpty)
+            .toList();
+        if (frames.isNotEmpty) {
+          inlineImageController.clear();
+          animationProvider.playGif(frames);
+        }
+      } else {
+        animationProvider.clearGif();
+        int modeValue = BadgeLoaderHelper.parseAnimationMode(message.mode);
+        animationProvider.setAnimationMode(animationMap[modeValue]);
+      }
 
       try {
         int speedDialValue = Speed.getIntValue(message.speed);
@@ -445,9 +464,6 @@ class _HomeScreenState extends State<HomeScreen>
 
                   final actionButtons = Consumer<AnimationBadgeProvider>(
                       builder: (context, animationProvider, _) {
-                    final isSpecial =
-                        animationProvider.isSpecialAnimationSelected() ||
-                            animationProvider.isGifActive;
                     final device = animationProvider.ngDevice;
 
                     final scanProvider = context.watch<BadgeScanProvider>();
@@ -695,16 +711,14 @@ class _HomeScreenState extends State<HomeScreen>
 
                     return Row(
                       children: [
-                        if (!isSpecial) ...[
-                          Expanded(
-                            child: actionButton(
-                              label: l10n.save,
-                              primary: false,
-                              onTap: _handleSave,
-                            ),
+                        Expanded(
+                          child: actionButton(
+                            label: l10n.save,
+                            primary: false,
+                            onTap: _handleSave,
                           ),
-                          SizedBox(width: 24.w),
-                        ],
+                        ),
+                        SizedBox(width: 24.w),
                         Expanded(
                           child: actionButton(
                             label: l10n.transferButton,
@@ -792,7 +806,10 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<void> _handleSave() async {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
-    if (inlineImageController.text.trim().isEmpty) {
+    final isReadyMadeAnimation =
+        animationProvider.isSpecialAnimationSelected() ||
+            animationProvider.isGifActive;
+    if (inlineImageController.text.trim().isEmpty && !isReadyMadeAnimation) {
       ToastUtils().showToast(l10n.pleaseEnterMessage);
       return;
     }
@@ -812,6 +829,7 @@ class _HomeScreenState extends State<HomeScreen>
         animationProvider.isEffectActive(InvertLEDEffect()),
         speedDialProvider.getOuterValue(),
         animationProvider.getAnimationIndex() ?? 1,
+        animationProvider: animationProvider,
       );
 
       ToastUtils().showToast(l10n.badgeUpdatedSuccessfully);

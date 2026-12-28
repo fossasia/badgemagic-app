@@ -321,6 +321,7 @@
       }
     }
   },
-  "noBadgeConnectedViaUsb": "No badge connected via USB.",
-  "usbDataTransmissionError": "USB data transmission error."
+    "noBadgeConnectedViaUsb": "No badge connected via USB.",
+  "usbDataTransmissionError": "USB data transmission error.",
+  "readyMadeSingleTransferOnly": "Ready-made animations can only be transferred one at a time."
 }
