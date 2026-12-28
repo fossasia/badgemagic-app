@@ -199,7 +199,14 @@ class SaveBadgeCard extends StatelessWidget {
                                   listen: false);
                           final confirmed = await _showDeleteDialog(context);
                           if (confirmed == true) {
-                            file.deleteFile(badgeData.key);
+                            if (!await file.deleteFile(badgeData.key)) {
+                              toastUtils.showErrorToast(GetIt.instance
+                                  .get<LocalizationService>()
+                                  .l10n
+                                  .error);
+                              return;
+                            }
+                            if (!context.mounted) return;
                             if (slotProvider.isSelected(badgeData.key)) {
                               slotProvider.toggleSelection(badgeData.key);
                             }
