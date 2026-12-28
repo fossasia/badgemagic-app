@@ -51,18 +51,16 @@ class WchUsbIspFlasher {
           } catch (_) {}
         }
 
-        dynamic assetSlotA;
-        dynamic assetSlotB;
+        final assetSlotA = variant.findOtaAsset(assets, 'A');
+        final assetSlotB = variant.findOtaAsset(assets, 'B');
         dynamic assetUsb;
 
         for (final asset in assets) {
           final String name = (asset['name'] as String? ?? '').toLowerCase();
 
-          if (name == 'badgemagic-ch582-usb-c-4key_slota.bin') {
-            assetSlotA = asset;
-          } else if (name == 'badgemagic-ch582-usb-c-4key_slotb.bin') {
-            assetSlotB = asset;
-          } else if (name.endsWith('.bin')) {
+          if (asset != assetSlotA &&
+              asset != assetSlotB &&
+              name.endsWith('.bin')) {
             assetUsb = asset;
           }
         }
