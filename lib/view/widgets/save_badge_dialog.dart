@@ -169,7 +169,7 @@ class SaveBadgeDialog extends StatelessWidget {
                         return;
                       } else if (result == 'update') {
                         final saved = await savedBadgeProvider.saveBadgeData(
-                          badgeNameController.text,
+                          trimmedBadgeName,
                           textController.text,
                           animationProvider.isEffectActive(FlashEffect()),
                           animationProvider.isEffectActive(MarqueeEffect()),
@@ -229,11 +229,6 @@ class SaveBadgeDialog extends StatelessWidget {
                         ToastUtils().showToast(l10n.pleaseEnterNewBadgeName);
                         return;
                       } else if (result == 'update') {
-                        final existingFilePath =
-                            '${directory.path}/$caseInsensitiveMatch';
-                        final existingFile = File(existingFilePath);
-                        await existingFile.writeAsString('');
-                        if (!context.mounted) return;
                         final saved = await savedBadgeProvider.saveBadgeData(
                           caseInsensitiveMatch.substring(
                               0, caseInsensitiveMatch.length - 5),
@@ -267,7 +262,7 @@ class SaveBadgeDialog extends StatelessWidget {
                     } else {
                       if (!context.mounted) return;
                       final saved = await savedBadgeProvider.saveBadgeData(
-                        badgeNameController.text,
+                        trimmedBadgeName,
                         textController.text,
                         animationProvider.isEffectActive(FlashEffect()),
                         animationProvider.isEffectActive(MarqueeEffect()),
