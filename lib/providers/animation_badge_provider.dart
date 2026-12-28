@@ -204,6 +204,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    unawaited(stopLiveStreaming());
     _timer?.cancel();
     _cancelNgConnectionSubscription();
     _ngNotifySubscription?.cancel();
@@ -545,6 +546,11 @@ class AnimationBadgeProvider extends ChangeNotifier {
       await UniversalBle.subscribeNotifications(
           deviceId!, ngServiceUuid, ngNotifyCharUuid);
 
+      if (!_isStreaming || _disposed) {
+        await UniversalBle.unsubscribe(
+            deviceId, ngServiceUuid, ngNotifyCharUuid);
+        return;
+      }
       _ngNotifySubscription =
           UniversalBle.characteristicValueStream(deviceId, ngNotifyCharUuid)
               .listen(
@@ -642,7 +648,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
         logger.e("Error during streaming channel deactivation: $e");
       }
     }
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   Future<List<int>?> generateLegacyPayload({

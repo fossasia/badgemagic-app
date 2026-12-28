@@ -39,7 +39,7 @@ class FileHelper {
   }
 
   Future<void> generateClipartCache() async {
-    imageCacheProvider.clipartsCache = {};
+    imageCacheProvider.clipartsCache.clear();
     final directory = await getApplicationDocumentsDirectory();
     final List<FileSystemEntity> files = directory.listSync();
     for (var file in files) {

@@ -62,7 +62,10 @@ class HomeScreen extends StatelessWidget {
     // Saved badges have their own draft and preview for the life of this route.
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => InlineImageProvider()),
+        ChangeNotifierProvider(
+          create: (_) => InlineImageProvider.forEditor(
+              context.read<InlineImageProvider>()),
+        ),
         ChangeNotifierProvider(create: (_) => AnimationBadgeProvider()),
         ChangeNotifierProvider(
           create: (ctx) =>
@@ -310,10 +313,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
   Future<void> _startImageCaching() async {
     if (!sharedImages.isCacheInitialized) {
       await sharedImages.generateImageCache();
-      if (!mounted) return;
-      setState(() {
-        sharedImages.isCacheInitialized = true;
-      });
+      if (mounted) setState(() {});
     }
   }
 

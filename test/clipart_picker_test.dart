@@ -1,4 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
+
+import 'package:badgemagic/others/converters.dart';
+import 'package:badgemagic/view/widgets/save_badge_card.dart';
 
 import 'package:badgemagic/badge_effect/flash_effect.dart';
 import 'package:badgemagic/others/globals.dart' show scaffoldMessengerKey;
@@ -62,8 +66,13 @@ void main() {
     tester.view.padding =
         const FakeViewPadding(top: 24 * 3, bottom: _navigationBar * 3);
     addTearDown(tester.view.reset);
-    await tester.runAsync(images.generateImageCache);
-    images.isCacheInitialized = true;
+    await tester.runAsync(() async {
+      final loading = images.generateImageCache();
+      expect(images.generateImageCache(), same(loading));
+      await loading;
+      expect(images.isCacheInitialized, isTrue);
+      expect(images.vectors.toSet(), hasLength(images.vectors.length));
+    });
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -157,12 +166,22 @@ void main() {
           editing.read<AnimationBadgeProvider>().isEffectActive(FlashEffect()),
           isTrue);
 
+      final local = editing.read<InlineImageProvider>();
+      expect(local.imageCache, same(images.imageCache));
+      expect(local.vectors, same(images.vectors));
+      expect(local.getController(), isNot(same(draft)));
       editor.text = 'Changed';
       if (save) {
         await tester.tap(find.text('Save'));
-        await waitFor(() => find.byType(SaveBadgeScreen).evaluate().isNotEmpty);
+        await waitFor(() =>
+            find.byType(HomeScreen, skipOffstage: false).evaluate().length ==
+            1);
         expect(texts.readAsStringSync(), '{"Card.json":"Changed"}');
-        expect(file.readAsStringSync(), isNot(original));
+        final expected = await Converters().messageTohex('Changed', false);
+        final saved = jsonDecode(file.readAsStringSync());
+        expect(saved['messages'][0]['text'], expected);
+        final card = tester.widget<SaveBadgeCard>(find.byType(SaveBadgeCard));
+        expect(card.badgeData.value['messages'][0]['text'], expected);
       } else {
         await openPicker(tester);
         await tester.tap(find
