@@ -150,6 +150,13 @@ void main() {
         final (_, data, saved) =
             await BadgeLoaderHelper.loadBadgeDataAndText('legacy.json');
         expect(data.messages.single.text, ['aa']);
+        final legacy = helper.jsonToData({
+          'text': ['aa'],
+          'speed': null,
+          'mode': null
+        });
+        expect(legacy.messages.single.speed, data.messages.single.speed);
+        expect(legacy.messages.single.mode, data.messages.single.mode);
         expect(saved!['messages'].single['invert'], isTrue);
         expect(await file.readAsString(), original);
       });

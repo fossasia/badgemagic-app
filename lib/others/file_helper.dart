@@ -283,7 +283,11 @@ class FileHelper {
     if (json.containsKey('messages') || json['text'] is! List) return json;
     return {
       'messages': [
-        {'speed': '0x70', 'mode': '0x00', ...json},
+        {
+          ...json,
+          'speed': json['speed'] ?? '0x70',
+          'mode': json['mode'] ?? '0x00'
+        },
       ],
     };
   }
