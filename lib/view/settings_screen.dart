@@ -314,9 +314,9 @@ class SettingsScreenState extends State<SettingsScreen> {
     });
 
     try {
-      final String downloadUrl = _availableUpdate!['downloadUrl'];
       final Uint8List firmwareData;
       try {
+        final String downloadUrl = _availableUpdate!['downloadUrl'];
         firmwareData = await _flasher.downloadFirmwareBinary(downloadUrl);
       } catch (_) {
         ToastUtils().showErrorToast(l10n.firmwareDownloadFailed);

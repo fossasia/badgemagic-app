@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -72,6 +73,17 @@ void main() {
           throwsA(isA<HttpException>()));
     });
 
+    test('throws when the release has no version or no asset list', () {
+      for (final release in [
+        {'assets': []},
+        {'tag_name': '', 'assets': []},
+        {'tag_name': 'v1.0'},
+      ]) {
+        expect(check(_client((_) => http.Response(json.encode(release), 200))),
+            throwsFormatException);
+      }
+    });
+
     test('returns null when no firmware matches the badge', () async {
       expect(
           await check(
@@ -138,6 +150,18 @@ void main() {
               : _offline()));
     });
 
+    testWidgets('reports a check that never gets an answer', (tester) async {
+      await http.runWithClient(() async {
+        await pumpSettings(tester);
+        await tapAndWait(tester, 'Check for Updates');
+        expect(find.text(_checkFailed), findsNothing);
+
+        await tester.pump(const Duration(seconds: 15));
+        await tester.pump();
+        expect(find.text(_checkFailed), findsOneWidget);
+      }, () => MockClient((_) => Completer<http.Response>().future));
+    });
+
     testWidgets('still says when there is no new firmware', (tester) async {
       await http.runWithClient(() async {
         await pumpSettings(tester);
@@ -170,6 +194,39 @@ void main() {
                 downloads++;
                 return _offline();
               }));
+    }, skip: !Platform.isLinux);
+
+    testWidgets('reports a download that never gets an answer', (tester) async {
+      await http.runWithClient(() async {
+        await pumpSettings(tester);
+        await tapAndWait(tester, 'Check for Updates');
+        await tapAndWait(tester, 'Flash via USB');
+        await tapAndWait(tester, 'Start Flash');
+        expect(find.text(_downloadFailed), findsNothing);
+
+        await tester.pump(const Duration(minutes: 1));
+        await tester.pump();
+        expect(find.text(_downloadFailed), findsOneWidget);
+      },
+          () => MockClient((request) async => request.url.host == 'example.com'
+              ? await Completer<http.Response>().future
+              : _release(['badgemagic-ch582-usb-c-4key.bin'])));
+    }, skip: !Platform.isLinux);
+
+    testWidgets('reports a release without a download link', (tester) async {
+      final release = json.encode({
+        'tag_name': 'v1.0',
+        'assets': [
+          {'name': 'badgemagic-ch582-usb-c-4key.bin'},
+        ],
+      });
+      await http.runWithClient(() async {
+        await pumpSettings(tester);
+        await tapAndWait(tester, 'Check for Updates');
+        await tapAndWait(tester, 'Flash via USB');
+        await tapAndWait(tester, 'Start Flash');
+        expect(find.text(_downloadFailed), findsOneWidget);
+      }, () => _client((_) => http.Response(release, 200)));
     }, skip: !Platform.isLinux);
   });
 }
