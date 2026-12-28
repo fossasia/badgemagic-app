@@ -77,6 +77,7 @@ Map<int, BadgeEffect> effectMap = {
 enum EffectType { flash, invert, marquee }
 
 class AnimationBadgeProvider extends ChangeNotifier {
+  bool _disposed = false;
   int _animationIndex = 0;
   int _animationSpeed = aniSpeedStrategy(0);
   Timer? _timer;
@@ -202,6 +203,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     _timer?.cancel();
     _cancelNgConnectionSubscription();
     _ngNotifySubscription?.cancel();
@@ -372,6 +374,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
       startTimer();
     }
     List<String> hexString = await converters.messageTohex(message, isInverted);
+    if (_disposed) return;
     List<List<bool>> binaryArray = hexStringToBool(hexString.join());
     setNewGrid(binaryArray);
   }
