@@ -26,7 +26,7 @@ import 'package:badgemagic/providers/saved_badge_provider.dart';
 import 'package:badgemagic/providers/speed_dial_provider.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/theme/app_radius.dart';
-import 'package:badgemagic/view/widgets/vector_view.dart';
+import 'package:badgemagic/view/widgets/badge_clipart_picker.dart';
 import 'package:badgemagic/view/widgets/badge_control_tab_bar.dart';
 import 'package:badgemagic/view/widgets/badge_control_tab_view.dart';
 import 'package:badgemagic/view/widgets/badge_text_input_field.dart';
@@ -80,13 +80,11 @@ class _HomeScreenState extends State<HomeScreen>
   final Converters _converters = Converters();
   final GlobalKey _textFieldKey = GlobalKey();
 
-  bool isPrefixIconClicked = false;
   bool isDialInteracting = false;
   String? _selectedGifPath;
   String previousText = '';
   String _cachedText = '';
   String errorVal = "";
-  late final ScrollController _vectorScrollController;
   final FirmwareUpdateService _updateService = FirmwareUpdateService();
 
   static const _textKey = 'badge_text';
@@ -102,7 +100,6 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void initState() {
     super.initState();
-    _vectorScrollController = ScrollController();
     WidgetsBinding.instance.addObserver(this);
     inlineImageController.addListener(handleTextChange);
     _setPortraitOrientation();
@@ -296,7 +293,6 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void dispose() {
     _debounceTimer?.cancel();
-    _vectorScrollController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     inlineImageController.removeListener(handleTextChange);
     inlineImageController.removeListener(_debouncedSavePreferences);
@@ -393,11 +389,10 @@ class _HomeScreenState extends State<HomeScreen>
                   final textField = BadgeTextInputField(
                     key: _textFieldKey,
                     controller: inlineImageController,
-                    onPrefixToggle: () {
-                      setState(() {
-                        isPrefixIconClicked = !isPrefixIconClicked;
-                      });
-                    },
+                    onPrefixTap: () => showBadgeClipartPicker(
+                      context,
+                      anchorKey: _textFieldKey,
+                    ),
                     onFontChanged: () {
                       animationProvider.badgeAnimation(
                         inlineImageController.text,
@@ -405,34 +400,6 @@ class _HomeScreenState extends State<HomeScreen>
                         animationProvider.isEffectActive(InvertLEDEffect()),
                       );
                     },
-                  );
-                  final clipartPicker = AnimatedSize(
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeInOut,
-                    child: Visibility(
-                      visible: isPrefixIconClicked,
-                      child: Container(
-                        height: isPrefixIconClicked ? 225.h : 0,
-                        decoration: BoxDecoration(
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.medium.r),
-                          color: colorSurfaceMuted,
-                        ),
-                        margin: EdgeInsets.symmetric(
-                            horizontal: 15.w, vertical: 8.h),
-                        padding: EdgeInsets.symmetric(
-                            vertical: 10.h, horizontal: 10.w),
-                        child: Scrollbar(
-                          controller: _vectorScrollController,
-                          thumbVisibility: true,
-                          trackVisibility: true,
-                          thickness: 4.0,
-                          radius: const Radius.circular(AppRadius.medium),
-                          child: VectorGridView(
-                              controller: _vectorScrollController),
-                        ),
-                      ),
-                    ),
                   );
                   final tabBar = BadgeControlTabBar(
                     controller: _tabController,
@@ -782,7 +749,6 @@ class _HomeScreenState extends State<HomeScreen>
                       children: [
                         badgePreview,
                         textField,
-                        clipartPicker,
                         tabBar,
                         Expanded(child: dialTabView),
                         buttonBar,
@@ -802,7 +768,6 @@ class _HomeScreenState extends State<HomeScreen>
                             children: [
                               badgePreview,
                               textField,
-                              clipartPicker,
                               tabBar,
                               SizedBox(
                                 height: (ScreenUtil().screenHeight * 0.33)
