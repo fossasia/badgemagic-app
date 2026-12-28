@@ -1,5 +1,4 @@
 import 'package:badgemagic/others/file_helper.dart';
-import 'package:badgemagic/others/image_utils.dart';
 import 'package:badgemagic/constants.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/others/localization_service.dart';
@@ -22,7 +21,6 @@ class SavedClipartScreen extends StatefulWidget {
 
 class _SavedClipartScreenState extends State<SavedClipartScreen> {
   FileHelper file = FileHelper();
-  final ImageUtils _imageUtils = ImageUtils();
   final ToastUtils _toastUtils = ToastUtils();
 
   @override
@@ -41,20 +39,7 @@ class _SavedClipartScreenState extends State<SavedClipartScreen> {
   Future<void> _addClipartToBadge(String fileName) async {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
     final imageprovider = context.read<InlineImageProvider>();
-    Object? cacheKey = imageprovider.clipartKey(fileName);
-
-    if (cacheKey == null) {
-      final imageData = imageprovider.clipartsCache[fileName];
-      if (imageData != null) {
-        final bytes = await _imageUtils.convert2DListToUint8List(imageData);
-        if (!mounted) return;
-        file.addToCache(bytes, fileName);
-        cacheKey = imageprovider.clipartKey(fileName);
-      }
-    }
-
-    if (!mounted) return;
-
+    final cacheKey = imageprovider.clipartKey(fileName);
     if (cacheKey == null) {
       _toastUtils.showErrorToast(l10n.couldNotAddClipartToBadge);
       return;

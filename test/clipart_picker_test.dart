@@ -233,6 +233,64 @@ void main() {
     expect(await converter.messageTohex(text, false), expected);
   });
 
+  test('edits, deletion and reload preserve IDs even past 99', () async {
+    final helper = FileHelper();
+    Future<void> restart() async {
+      images.imageCache = {for (var i = 0; i < 99; i++) i: null};
+      await helper.loadImageCacheFromFiles();
+    }
+
+    final first = File('${documents.path}/data_first.json');
+    final last = File('${documents.path}/data_last.json');
+    await first.writeAsString('[[1]]');
+    await last.writeAsString('[[1,1]]');
+    await last.setLastModified(DateTime(2019));
+    await restart();
+    expect((images.clipartKey('data_first.json') as List).last, 99);
+    final key = images.clipartKey('data_last.json') as List;
+    images.insertInlineImage(key);
+    expect(images.getController().text, '<<100>>');
+    await Future.wait([
+      helper.updateClipart('data_last.json', [
+        [1, 1, 1]
+      ]),
+      FileHelper().updateClipart('data_last.json', [
+        [1, 0, 1]
+      ]),
+    ]);
+    expect(images.clipartsCache['data_last.json'], [
+      [1, 0, 1]
+    ]);
+    await restart();
+    expect(images.imageKeyForIndex(100), ['data_last.json', 100]);
+    final converter = Converters();
+    for (final font in [null, 'Test']) {
+      GetIt.I<FontProvider>().changeFont(font);
+      expect(await converter.messageTohex('<<100>>', false),
+          ['0000000000500000000000']);
+    }
+    await Future.wait<void>([
+      helper.updateClipart('data_last.json', [
+        [1]
+      ]).then((_) {}),
+      FileHelper().deleteFile('data_last.json'),
+    ]);
+    expect(images.imageKeyForIndex(100), isNull);
+    expect(
+        await helper.updateClipart('data_last.json', [
+          [1]
+        ]),
+        isFalse);
+    await helper.saveImage([
+      [true]
+    ]);
+    await restart();
+    expect(images.imageKeyForIndex(100), isNull);
+    expect(images.imageKeyForIndex(101), isNotNull);
+    expect(await last.exists(), isFalse);
+    expect(await first.readAsString(), '[[1]]');
+  });
+
   testWidgets('Picker fits on a small screen', (tester) async {
     await pumpHome(tester, screen: const Size(320, 480));
     await openPicker(tester);

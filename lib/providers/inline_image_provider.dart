@@ -10,6 +10,11 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 class InlineImageProvider extends ChangeNotifier {
+  static final placeholderPattern = RegExp(r'<<(\d+)>>');
+
+  static String placeholderFor(int index) =>
+      '<<${index.toString().padLeft(2, '0')}>>';
+
   Future<void> reloadSavedBadgeCache() async {
     final directory = await getApplicationDocumentsDirectory();
     final files = directory.listSync();
@@ -34,8 +39,6 @@ class InlineImageProvider extends ChangeNotifier {
   bool isCacheInitialized = false;
 
   List<MapEntry<String, Map<String, dynamic>>> savedBadgeCache = [];
-
-  Set<int> availableKeys = {};
 
   bool isBackSpacePressed = false;
 
@@ -115,6 +118,13 @@ class InlineImageProvider extends ChangeNotifier {
           key == index || (key is List && key.length > 1 && key[1] == index))
       .firstOrNull;
 
+  // Library keys hold a filename. A badge can also supply its own pixels
+  // after the user removes the corresponding file from the library.
+  List<List<int>>? clipartPixels(List key) {
+    final source = key.first;
+    return source is List<List<int>> ? source : clipartsCache[source];
+  }
+
   void removeFromCache(String filename) {
     clipartsCache.remove(filename);
     imageCache.removeWhere(
@@ -147,7 +157,7 @@ class InlineImageProvider extends ChangeNotifier {
       index = key[1];
     }
     logger.d('Inserting image at index: $index');
-    String placeholder = index < 10 ? '<<0$index>>' : '<<$index>>';
+    final placeholder = placeholderFor(index);
     final target = activeFrameController ?? message;
     int cursorPos =
         target.selection.baseOffset == -1 ? 0 : target.selection.baseOffset;
