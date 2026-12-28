@@ -127,6 +127,34 @@ void main() {
       });
     });
 
+    test('legacy messages are wrapped only in memory on both reload paths',
+        () async {
+      await withTempDir((dir) async {
+        const original = '{"text":["aa"],"invert":true,"animationIndex":3}';
+        final file = File('${dir.path}/legacy.json');
+        await file.writeAsString(original);
+        await File('${dir.path}/other.json').writeAsString('{"text":[null]}');
+        final helper = FileHelper();
+        final provider = helper.imageCacheProvider;
+        for (final reload in [
+          helper.getBadgeDataFiles,
+          provider.reloadSavedBadgeCache
+        ]) {
+          await reload();
+          final entry = provider.savedBadgeCache.single;
+          expect(entry.key, 'legacy.json');
+          expect(entry.value['messages'].single['invert'], isTrue);
+          expect(
+              helper.jsonToData(entry.value).messages.single.animationIndex, 3);
+        }
+        final (_, data, saved) =
+            await BadgeLoaderHelper.loadBadgeDataAndText('legacy.json');
+        expect(data.messages.single.text, ['aa']);
+        expect(saved!['messages'].single['invert'], isTrue);
+        expect(await file.readAsString(), original);
+      });
+    });
+
     test('startup skips damaged files and loads clipart without changing files',
         () async {
       await withTempDir((dir) async {
@@ -136,6 +164,8 @@ void main() {
           'data_broken.json': '{',
           'data_empty.json': '[]',
           'data_ragged.json': '[[1,0],[1]]',
+          'data_invalid_pixel.json': '[[1,2]]',
+          'data_negative_pixel.json': '[[-1]]',
           'data_bad_pixel.json': '[[1,"x"]]',
           'data_badge.json': badge,
           'empty_badge.json': '{"messages":[]}',

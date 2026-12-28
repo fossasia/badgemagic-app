@@ -50,7 +50,12 @@ class FileHelper {
 
         final rows = data.map((row) => List<int>.from(row as List)).toList();
         final width = rows.first.length;
-        if (width == 0 || rows.any((row) => row.length != width)) continue;
+        if (width == 0 ||
+            rows.any((row) =>
+                row.length != width ||
+                row.any((pixel) => pixel != 0 && pixel != 1))) {
+          continue;
+        }
         imageCacheProvider.clipartsCache[file.uri.pathSegments.last] = rows;
       } catch (e) {
         logger.i('Error loading clipart ${file.path}: $e');
@@ -260,11 +265,11 @@ class FileHelper {
       if (file is! File || !file.path.endsWith('.json')) continue;
       try {
         final data = jsonDecode(await file.readAsString());
-        if (data is Map<String, dynamic> && data['messages'] is List) {
-          // Validate what the badge card will read, but retain extra fields like invert.
-          Data.fromJson(data);
-          badgeDataList.add(MapEntry(file.uri.pathSegments.last, data));
-        }
+        if (data is! Map<String, dynamic>) continue;
+        final badge = normalizeBadge(data);
+        // Keep fields such as invert that the playback model doesn't store.
+        Data.fromJson(badge);
+        badgeDataList.add(MapEntry(file.uri.pathSegments.last, badge));
       } catch (e) {
         logger.i('Error parsing file ${file.path}: $e');
       }
@@ -272,34 +277,19 @@ class FileHelper {
     return badgeDataList;
   }
 
-  Data jsonToData(Map<String, dynamic> jsonData) {
-    try {
-      Data data = Data.fromJson(jsonData);
-      return data;
-    } catch (e) {
-      if (e.toString().contains("Missing \"messages\" key")) {
-        logger.w('Fixing missing "messages" key in badge data');
-
-        Map<String, dynamic> fixedJsonData =
-            Map<String, dynamic>.from(jsonData);
-        fixedJsonData['messages'] = [
-          {
-            'text': jsonData['text'] ?? ['00'],
-            'flash': jsonData['flash'] ?? false,
-            'marquee': jsonData['marquee'] ?? false,
-            'speed': jsonData['speed'] ?? '0x70',
-            'mode': jsonData['mode'] ?? '0x00',
-            'invert': jsonData['invert'] ?? false
-          }
-        ];
-
-        return Data.fromJson(fixedJsonData);
-      } else {
-        logger.e('Error parsing badge data: $e');
-        rethrow;
-      }
-    }
+  // Older files store one message at the top level. Only wrap actual
+  // messages, leaving unrelated JSON (such as the text index) out of the list.
+  static Map<String, dynamic> normalizeBadge(Map<String, dynamic> json) {
+    if (json.containsKey('messages') || json['text'] is! List) return json;
+    return {
+      'messages': [
+        {'speed': '0x70', 'mode': '0x00', ...json},
+      ],
+    };
   }
+
+  Data jsonToData(Map<String, dynamic> jsonData) =>
+      Data.fromJson(normalizeBadge(jsonData));
 
   Future<void> shareBadgeData(String filename) async {
     try {
