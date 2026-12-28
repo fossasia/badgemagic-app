@@ -42,26 +42,18 @@ class FileHelper {
     imageCacheProvider.clipartsCache = {};
     final directory = await getApplicationDocumentsDirectory();
     final List<FileSystemEntity> files = directory.listSync();
-    for (var file in files) {
-      if (file is File &&
-          file.path.endsWith('.json') &&
-          file.path.contains('data_')) {
-        try {
-          Uint8List fileBytes = await file.readAsBytes();
-          String content = utf8.decode(fileBytes);
+    for (final file in files) {
+      if (file is! File || !file.path.endsWith('.json')) continue;
+      try {
+        final data = jsonDecode(await file.readAsString());
+        if (data is! List || data.isEmpty) continue;
 
-          if (content.isNotEmpty) {
-            final List<dynamic> decodedData = jsonDecode(content);
-            final List<List<dynamic>> imageData =
-                decodedData.cast<List<dynamic>>();
-            List<List<int>> intImageData =
-                imageData.map((list) => list.cast<int>()).toList();
-            imageCacheProvider.clipartsCache[file.uri.pathSegments.last] =
-                intImageData;
-          }
-        } catch (e) {
-          logger.i('Error reading or decoding the file: $e');
-        }
+        final rows = data.map((row) => List<int>.from(row as List)).toList();
+        final width = rows.first.length;
+        if (width == 0 || rows.any((row) => row.length != width)) continue;
+        imageCacheProvider.clipartsCache[file.uri.pathSegments.last] = rows;
+      } catch (e) {
+        logger.i('Error loading clipart ${file.path}: $e');
       }
     }
   }
@@ -125,18 +117,10 @@ class FileHelper {
       return 0;
     });
 
-    for (var file in files) {
-      if (file is File &&
-          file.path.endsWith('.json') &&
-          file.path.contains('data_')) {
-        final String content = await file.readAsString();
-        if (content.isNotEmpty) {
-          final List<dynamic> decodedData = jsonDecode(content);
-          final List<List<dynamic>> imageData =
-              decodedData.cast<List<dynamic>>();
-          await _addImageDataToCache(imageData, file.uri.pathSegments.last);
-        }
-      }
+    for (final file in files.whereType<File>()) {
+      final name = file.uri.pathSegments.last;
+      final image = imageCacheProvider.clipartsCache[name];
+      if (image != null) await _addImageDataToCache(image, name);
     }
   }
 
@@ -263,30 +247,29 @@ class FileHelper {
   }
 
   Future<void> getBadgeDataFiles() async {
+    imageCacheProvider.savedBadgeCache = await readBadgeFiles();
+  }
+
+  static Future<List<MapEntry<String, Map<String, dynamic>>>>
+      readBadgeFiles() async {
     final directory = await getApplicationDocumentsDirectory();
     final List<FileSystemEntity> files = directory.listSync();
-    List<MapEntry<String, Map<String, dynamic>>> badgeDataList = [];
+    final badgeDataList = <MapEntry<String, Map<String, dynamic>>>[];
 
-    for (var file in files) {
-      if (file is File &&
-          file.path.endsWith('.json') &&
-          !file.path.contains('data_')) {
-        try {
-          String jsonString = await file.readAsString();
-          Map<String, dynamic> jsonData = jsonDecode(jsonString);
-
-          if (jsonData.containsKey('messages') &&
-              jsonData['messages'] is List) {
-            badgeDataList.add(MapEntry(file.uri.pathSegments.last, jsonData));
-          } else {
-            logger.i('Skipping invalid badge file: ${file.path}');
-          }
-        } catch (e) {
-          logger.i('Error parsing file ${file.path}: $e');
+    for (final file in files) {
+      if (file is! File || !file.path.endsWith('.json')) continue;
+      try {
+        final data = jsonDecode(await file.readAsString());
+        if (data is Map<String, dynamic> && data['messages'] is List) {
+          // Validate what the badge card will read, but retain extra fields like invert.
+          Data.fromJson(data);
+          badgeDataList.add(MapEntry(file.uri.pathSegments.last, data));
         }
+      } catch (e) {
+        logger.i('Error parsing file ${file.path}: $e');
       }
     }
-    imageCacheProvider.savedBadgeCache = badgeDataList;
+    return badgeDataList;
   }
 
   Data jsonToData(Map<String, dynamic> jsonData) {
