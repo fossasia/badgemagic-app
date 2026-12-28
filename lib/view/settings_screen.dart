@@ -622,7 +622,8 @@ class SettingsScreenState extends State<SettingsScreen> {
                     setState(() {
                       _developerMode = value;
                       if (value) {
-                        viaUSB = (Platform.isAndroid || Platform.isLinux);
+                        viaUSB = (Platform.isAndroid || Platform.isLinux) &&
+                            _availableUpdate?['hasUsbFirmware'] != false;
                         viaBLE = _testerBleMode ||
                             _availableUpdate?['hasOtaFirmware'] != false;
                       } else if (_availableUpdate != null) {

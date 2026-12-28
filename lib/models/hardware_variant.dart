@@ -39,8 +39,11 @@ extension HardwareVariantX on HardwareVariant {
     'micro-b-2key',
   ];
 
-  Map<String, dynamic>? findAsset(List<dynamic> assets) {
+  /// Finds the firmware for USB flashing, which is never an OTA slot file.
+  Map<String, dynamic>? findAsset(List<dynamic> releaseAssets) {
     final keyword = _assetKeyword;
+    final assets = releaseAssets.where((a) => !RegExp(r'_slot[ab]\.bin$')
+        .hasMatch((a['name'] as String? ?? '').trim().toLowerCase()));
 
     for (final a in assets) {
       final name = (a['name'] as String? ?? '').toLowerCase();

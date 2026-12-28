@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:badgemagic/l10n/app_localizations.dart';
 import 'package:badgemagic/models/hardware_variant.dart';
@@ -7,6 +8,7 @@ import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/badge_scan_provider.dart';
 import 'package:badgemagic/providers/firmware_update_ble.dart';
+import 'package:badgemagic/providers/firmware_update_usb.dart';
 import 'package:badgemagic/providers/service_locator.dart';
 import 'package:badgemagic/view/settings_screen.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -28,6 +30,8 @@ final _release = _assets([
   'badgemagic-ch582-usb-c-4key_slotA.bin',
   'badgemagic-ch582-usb-c-4key_slotB.bin',
   'badgemagic-ch582-usb-c-2key.bin',
+  'badgemagic-ch582-micro-b-2key_slotA.bin',
+  'badgemagic-ch582-micro-b-2key_slotB.bin',
 ]);
 
 void main() {
@@ -65,7 +69,7 @@ void main() {
     });
   });
 
-  group('Flash via BLE', () {
+  group('Update check', () {
     setUp(() async {
       setupLocator();
       await GetIt.instance<LocalizationService>().init(const Locale('en'));
@@ -73,11 +77,43 @@ void main() {
 
     tearDown(() => GetIt.instance.reset());
 
-    for (final (variant, offered) in [
-      (HardwareVariant.usbC4Key, true),
-      (HardwareVariant.usbC2Key, false),
+    Future<Map<String, dynamic>?> check(
+            HardwareVariant variant, List<String> names) =>
+        http.runWithClient(
+          () => WchUsbIspFlasher().checkForUpdates(variant),
+          () => MockClient((_) async => http.Response(
+              json.encode({'tag_name': 'v1.0', 'assets': _assets(names)}),
+              200)),
+        );
+
+    test('USB flashing never uses an OTA file', () async {
+      const otaFiles = [
+        'badgemagic-ch582-usb-c-4key_slotA.bin',
+        'badgemagic-ch582-usb-c-4key_slotB.bin',
+      ];
+      const usbFile = 'badgemagic-ch582-usb-c-4key.bin';
+
+      final both =
+          await check(HardwareVariant.usbC4Key, [...otaFiles, usbFile]);
+      expect(both?['downloadUrl'], endsWith('/$usbFile'));
+      expect(both?['hasUsbFirmware'], isTrue);
+      expect(both?['hasOtaFirmware'], isTrue);
+
+      final otaOnly = await check(HardwareVariant.usbC4Key, otaFiles);
+      expect(otaOnly?['downloadUrl'], isNull);
+      expect(otaOnly?['hasUsbFirmware'], isFalse);
+      expect(otaOnly?['hasOtaFirmware'], isTrue);
+
+      expect(await check(HardwareVariant.usbC2Key, otaFiles), isNull);
+    });
+
+    for (final (variant, usb, ble) in [
+      (HardwareVariant.usbC4Key, true, true),
+      (HardwareVariant.usbC2Key, true, false),
+      (HardwareVariant.microUsb2Key, false, true),
     ]) {
-      testWidgets('is ${offered ? '' : 'not '}offered for ${variant.label}',
+      testWidgets(
+          'offers only the available flash options for ${variant.label}',
           (tester) async {
         SharedPreferences.setMockInitialValues({
           'developer_mode': true,
@@ -117,18 +153,22 @@ void main() {
               json.encode({'tag_name': 'v1.0', 'assets': _release}), 200)),
         );
 
-        expect(find.text('New Firmware Available'), findsOneWidget);
-        expect(find.text('Flash via BLE'),
-            offered ? findsOneWidget : findsNothing);
+        void expectOptions() {
+          expect(find.text('New Firmware Available'), findsOneWidget);
+          expect(find.text('Flash via USB'),
+              usb && Platform.isLinux ? findsOneWidget : findsNothing);
+          expect(
+              find.text('Flash via BLE'), ble ? findsOneWidget : findsNothing);
+        }
+
+        expectOptions();
 
         // Switching developer mode off and on again must not change that.
         for (var i = 0; i < 2; i++) {
           await tester.tap(find.text('Developer Mode'));
           await tester.pump(const Duration(milliseconds: 300));
         }
-        expect(find.text('New Firmware Available'), findsOneWidget);
-        expect(find.text('Flash via BLE'),
-            offered ? findsOneWidget : findsNothing);
+        expectOptions();
       });
     }
   });

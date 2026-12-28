@@ -37,8 +37,13 @@ class WchUsbIspFlasher {
 
         if (version.isEmpty) return null;
 
-        final asset = variant.findAsset(assets);
-        if (asset == null) {
+        final assetUsb = variant.findAsset(assets);
+        final assetSlotA = variant.findOtaAsset(assets, 'A');
+        final assetSlotB = variant.findOtaAsset(assets, 'B');
+        final bool hasUsbFirmware = assetUsb != null;
+        final bool hasOtaFirmware = assetSlotA != null && assetSlotB != null;
+
+        if (!hasUsbFirmware && !hasOtaFirmware) {
           logger.w('No firmware asset found for variant: ${variant.label}');
           return null;
         }
@@ -51,23 +56,6 @@ class WchUsbIspFlasher {
           } catch (_) {}
         }
 
-        final assetSlotA = variant.findOtaAsset(assets, 'A');
-        final assetSlotB = variant.findOtaAsset(assets, 'B');
-        dynamic assetUsb;
-
-        for (final asset in assets) {
-          final String name = (asset['name'] as String? ?? '').toLowerCase();
-
-          if (asset != assetSlotA &&
-              asset != assetSlotB &&
-              name.endsWith('.bin')) {
-            assetUsb = asset;
-          }
-        }
-
-        final bool hasOtaFirmware = assetSlotA != null && assetSlotB != null;
-        final bool hasUsbFirmware = assetUsb != null;
-
         return {
           'version': version,
           'date': formattedDate,
@@ -77,8 +65,8 @@ class WchUsbIspFlasher {
           'assetSlotA': assetSlotA,
           'assetSlotB': assetSlotB,
           'assetUsb': assetUsb,
-          'assetName': asset['name'],
-          'downloadUrl': asset['browser_download_url'],
+          'assetName': assetUsb?['name'],
+          'downloadUrl': assetUsb?['browser_download_url'],
         };
       }
     } catch (_) {}
