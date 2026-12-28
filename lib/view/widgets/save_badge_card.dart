@@ -13,7 +13,7 @@ import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:badgemagic/view/home_screen.dart';
 import 'package:badgemagic/view/widgets/badge_delete_dialog.dart';
-import 'package:badgemagic/view/widgets/ble_transfer_dialog.dart';
+import 'package:badgemagic/view/widgets/transfer_dialog.dart';
 import 'package:badgemagic/view/widgets/qr_share_dialog.dart';
 import 'package:badgemagic/view/widgets/rename_badge_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -177,7 +177,7 @@ class SaveBadgeCard extends StatelessWidget {
                           color: colorOnSurface,
                         ),
                         onPressed: () {
-                          runWithBleProgressDialog(
+                          runWithTransferDialog(
                             context,
                             () => badge.checkAndTransfer(null, null, null, null,
                                 null, null, badgeData.value, true, context),

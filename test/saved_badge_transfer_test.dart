@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:badgemagic/l10n/app_localizations.dart';
+import 'package:badgemagic/others/globals.dart' as globals;
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/badge_scan_provider.dart';
@@ -107,6 +108,7 @@ void main() {
         child: ScreenUtilInit(
           designSize: const Size(360, 690),
           builder: (_, __) => MaterialApp(
+            scaffoldMessengerKey: globals.scaffoldMessengerKey,
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             home: const SaveBadgeScreen(),
           ),
@@ -123,11 +125,12 @@ void main() {
   }
 
   final transferButton = find.widgetWithText(TextButton, 'Transfer');
-  final dialog = find.byType(BleProgressDialog);
+  final dialog = find.byType(AlertDialog);
 
   Future<void> expectSearchThenError(WidgetTester tester) async {
     expect(ble.scans, 1);
     expect(dialog, findsOneWidget);
+    expect(find.text('Transferring…'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
 
     await tester.pump(const Duration(seconds: 16));
@@ -139,7 +142,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   }
 
-  testWidgets('Transfer shows the progress dialog for several badges',
+  testWidgets('Transfer shows the transfer dialog for several badges',
       (tester) async {
     await pumpScreen(tester);
     await selectFirstTwo(tester);
@@ -148,7 +151,27 @@ void main() {
     await expectSearchThenError(tester);
   });
 
-  testWidgets('Arrows on a card show the progress dialog', (tester) async {
+  testWidgets('Dialog closes by itself after a successful transfer',
+      (tester) async {
+    await pumpScreen(tester);
+    await selectFirstTwo(tester);
+    await tester.tap(transferButton);
+    await settle(tester);
+    expect(dialog, findsOneWidget);
+
+    GetIt.instance<BleDialogController>()
+        .update(BleDialogStatus.success, 'ignored');
+    await settle(tester);
+    expect(dialog, findsNothing);
+    expect(find.text('Transferred successfully'), findsOneWidget);
+    expect(find.byType(SaveBadgeScreen), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 16));
+    await settle(tester);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Arrows on a card show the transfer dialog', (tester) async {
     await pumpScreen(tester);
     await tester.tap(find
         .byWidgetPredicate((widget) =>
