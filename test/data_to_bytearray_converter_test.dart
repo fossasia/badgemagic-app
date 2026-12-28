@@ -10,6 +10,8 @@ import 'package:badgemagic/providers/service_locator.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  setUpAll(setupLocator);
+
   test('result should start with 77616E670000', () {
     DataToByteArrayConverter converter = DataToByteArrayConverter();
     var data = Data(messages: [
@@ -34,7 +36,6 @@ void main() {
   test(
       "flash should contain 8 bits, each bit representing the flash value of each message, 1 when flash is enabled, 0 otherwise",
       () async {
-    setupLocator();
     Converters converters = Converters();
     DataToByteArrayConverter converter = DataToByteArrayConverter();
     var data = Data(messages: [

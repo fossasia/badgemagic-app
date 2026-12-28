@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -7,15 +6,11 @@ import 'package:badgemagic/others/file_storage.dart';
 
 /// A utility class to store and retrieve the original text of badges
 class BadgeTextStorage {
-  static Future<void>? _pending;
-
   /// Save the original text for a badge
   static Future<void> saveOriginalText(
       String badgeFilename, String originalText) {
-    return _update((texts) {
-      texts[badgeFilename] = originalText;
-      return true;
-    });
+    return FileStorage.transaction((storage) async =>
+        storage.commit(await changesFor(badgeFilename, text: originalText)));
   }
 
   /// Get the original text for a badge.
@@ -29,20 +24,35 @@ class BadgeTextStorage {
     }
   }
 
-  /// Move the original text mapping from oldFilename to newFilename
-  static Future<void> moveOriginalText(String oldFilename, String newFilename) {
-    return _update((texts) {
-      final text = texts.remove(oldFilename);
-      if (text == null) return false;
-      texts[newFilename] = text;
-      return true;
-    });
+  /// Prepare the text change without publishing it separately from the badge.
+  static Future<Map<String, String>> changesFor(String filename,
+      {String? text, String? renameTo}) async {
+    final texts = await _getTextStorage();
+    if (text != null) {
+      texts[filename] = text;
+    } else {
+      final present = texts.containsKey(filename);
+      final previous = texts.remove(filename);
+      if (renameTo != null) {
+        final stale = texts.containsKey(renameTo);
+        texts.remove(renameTo);
+        if (previous is String) texts[renameTo] = previous;
+        if (!present && !stale) return {};
+      } else if (!present) {
+        return {};
+      }
+    }
+    return {FileStorage.badgeTextFilename: jsonEncode(texts)};
   }
 
-  /// Delete the original text for a badge
-  static Future<void> deleteOriginalText(String badgeFilename) {
-    return _update((texts) => texts.remove(badgeFilename) != null);
-  }
+  static Future<void> moveOriginalText(
+          String oldFilename, String newFilename) =>
+      FileStorage.transaction((storage) async =>
+          storage.commit(await changesFor(oldFilename, renameTo: newFilename)));
+
+  static Future<void> deleteOriginalText(String filename) =>
+      FileStorage.transaction(
+          (storage) async => storage.commit(await changesFor(filename)));
 
   static Future<Map<String, Object?>> _getTextStorage() async {
     final file =
@@ -53,26 +63,10 @@ class BadgeTextStorage {
     final content = await file.readAsString();
     if (content.isEmpty) return {};
     // Validate only the requested value and preserve unrelated entries on save.
-    return jsonDecode(content) as Map<String, Object?>;
-  }
-
-  // All badges share one file. Serialize the entire read-modify-write operation.
-  static Future<void> _update(
-      bool Function(Map<String, Object?>) change) async {
-    final previous = _pending;
-    final done = Completer<void>();
-    _pending = done.future;
-    if (previous != null) await previous;
-    try {
-      final texts = await _getTextStorage();
-      if (change(texts)) {
-        await FileStorage.write(
-            FileStorage.badgeTextFilename, jsonEncode(texts),
-            overwrite: true);
-      }
-    } finally {
-      if (_pending == done.future) _pending = null;
-      done.complete();
+    final data = jsonDecode(content);
+    if (data is! Map<String, Object?>) {
+      throw const FormatException('Invalid text index');
     }
+    return data;
   }
 }

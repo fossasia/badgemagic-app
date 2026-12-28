@@ -1,5 +1,5 @@
+import 'package:badgemagic/providers/saved_badge_provider.dart';
 import 'package:badgemagic/others/file_helper.dart';
-import 'package:badgemagic/others/file_storage.dart';
 import 'package:badgemagic/constants.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/theme/app_radius.dart';
@@ -50,7 +50,7 @@ class _RenameBadgeDialogState extends State<RenameBadgeDialog> {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
     final newName = _nameController.text.trim();
 
-    if (!FileStorage.isValidBadgeName(newName)) {
+    if (!SavedBadgeProvider.isValidBadgeName(newName)) {
       setState(() => _errorText =
           newName.isEmpty ? l10n.badgeNameEmpty : l10n.pleaseEnterNewBadgeName);
       return;
@@ -90,7 +90,7 @@ class _RenameBadgeDialogState extends State<RenameBadgeDialog> {
     } else {
       var error = l10n.couldNotRenameBadge;
       try {
-        final duplicate = await FileStorage.matchingBadgeName(newName,
+        final duplicate = await SavedBadgeProvider.matchingBadgeName(newName,
             excluding: widget.currentFilename);
         if (duplicate != null) error = l10n.badgeAlreadyExists;
       } catch (_) {

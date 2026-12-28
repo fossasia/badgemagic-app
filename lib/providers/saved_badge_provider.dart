@@ -6,6 +6,7 @@ import 'package:badgemagic/storage/badge_text_storage.dart';
 import 'package:badgemagic/others/byte_array_utils.dart';
 import 'package:badgemagic/others/converters.dart';
 import 'package:badgemagic/others/file_helper.dart';
+import 'package:badgemagic/others/file_storage.dart';
 import 'package:badgemagic/others/toast_utils.dart';
 import 'package:badgemagic/providers/speed_dial_provider.dart';
 import 'package:material_ui/material_ui.dart';
@@ -117,19 +118,24 @@ class SavedBadgeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  static bool isValidBadgeName(String name) =>
+      FileStorage.isValidBadgeName(name);
+  static Future<String?> matchingBadgeName(String name, {String? excluding}) =>
+      FileStorage.matchingBadgeName(name, excluding: excluding);
+
   Future<bool> saveBadgeData(String filename, String message, bool isFlash,
       bool isMarquee, bool isInvert, int? speed, int animation,
       {bool overwrite = false}) async {
     try {
-      final data = await getBadgeData(
-        message,
-        isFlash,
-        isMarquee,
-        isInvert,
-        speedMap[speed] ?? Speed.one,
-        modeValueMap[animation]!,
-      );
-      await fileHelper.saveBadgeData(data, filename, isInvert,
+      Future<Data> build() => getBadgeData(
+            message,
+            isFlash,
+            isMarquee,
+            isInvert,
+            speedMap[speed] ?? Speed.one,
+            modeValueMap[animation]!,
+          );
+      await fileHelper.saveBadgeData(build, filename, isInvert,
           overwrite: overwrite, originalText: message);
       return true;
     } catch (e) {

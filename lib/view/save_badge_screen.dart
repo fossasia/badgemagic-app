@@ -186,9 +186,12 @@ class _SaveBadgeScreenState extends State<SaveBadgeScreen> {
                     final selectedBadges =
                         selectionProvider.selectedBadges.toList();
                     for (final badgeKey in selectedBadges) {
-                      await FileHelper().deleteFile(badgeKey);
-                      provider.savedBadgeCache
-                          .removeWhere((entry) => entry.key == badgeKey);
+                      if (!await FileHelper().deleteFile(badgeKey)) {
+                        if (mounted) setState(() {});
+                        toastUtils.showErrorToast(l10n.error);
+                        return;
+                      }
+                      if (!mounted) return;
                     }
                     selectionProvider.clearSelections();
                     savedBadgeProvider.updateSelectionPreview(

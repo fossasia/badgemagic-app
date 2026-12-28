@@ -1,5 +1,4 @@
 import 'package:badgemagic/constants.dart';
-import 'package:badgemagic/others/file_storage.dart';
 import 'package:badgemagic/badge_effect/flash_effect.dart';
 import 'package:badgemagic/badge_effect/marquee_effect.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
@@ -30,7 +29,8 @@ class SaveBadgeDialog extends StatelessWidget {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
     SavedBadgeProvider savedBadgeProvider = SavedBadgeProvider();
     TextEditingController badgeNameController = TextEditingController();
-    badgeNameController.text = '${l10n.badge} ${DateTime.now().toString()}';
+    badgeNameController.text =
+        '${l10n.badge} ${DateTime.now().toString().replaceAll(':', '-')}';
 
     badgeNameController.selection = TextSelection(
       baseOffset: 0,
@@ -107,7 +107,7 @@ class SaveBadgeDialog extends StatelessWidget {
                   onPressed: () async {
                     final name = badgeNameController.text.trim();
                     final messenger = ScaffoldMessenger.of(context);
-                    if (!FileStorage.isValidBadgeName(name)) {
+                    if (!SavedBadgeProvider.isValidBadgeName(name)) {
                       messenger.showSnackBar(SnackBar(
                           content: Text(name.isEmpty
                               ? l10n.badgeNameEmpty
@@ -117,7 +117,8 @@ class SaveBadgeDialog extends StatelessWidget {
 
                     final String? existing;
                     try {
-                      existing = await FileStorage.matchingBadgeName(name);
+                      existing =
+                          await SavedBadgeProvider.matchingBadgeName(name);
                     } catch (_) {
                       if (context.mounted) {
                         messenger.showSnackBar(
