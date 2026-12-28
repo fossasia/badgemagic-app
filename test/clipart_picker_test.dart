@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:badgemagic/l10n/app_localizations.dart';
+import 'package:badgemagic/others/converters.dart';
+import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/badge_scan_provider.dart';
@@ -159,6 +161,76 @@ void main() {
         hasLength(2));
     expect(find.byType(BadgeClipartPicker), findsOneWidget);
     await closeApp(tester);
+  });
+
+  testWidgets(
+      'Editing a saved clipart refreshes its tile without changing its ID',
+      (tester) async {
+    const name = 'data_heart.json';
+    File('${documents.path}/$name').writeAsStringSync('[[1,0],[0,1]]');
+    await pumpHome(tester);
+    await openPicker(tester);
+    final tile = find
+        .descendant(
+            of: find.byType(BadgeClipartPicker), matching: find.byType(Image))
+        .first;
+    final original = tester.widget<Image>(tile).image as MemoryImage;
+    final key = images.imageCache.keys.whereType<List>().single;
+    const edited = [
+      [0, 1],
+      [1, 0]
+    ];
+
+    final helper = FileHelper();
+    await tester.runAsync(() async {
+      expect(await helper.updateClipart(name, edited), isTrue);
+    });
+    await settle(tester);
+
+    expect(images.clipartsCache[name], edited);
+    expect(images.imageCache.keys.whereType<List>().single, same(key));
+    final updated = tester.widget<Image>(tile).image as MemoryImage;
+    expect(updated.bytes, isNot(orderedEquals(original.bytes)));
+    expect(updated.bytes, same(images.imageCache[key]));
+    await tester.tap(tile);
+    expect(images.getController().text, '<<${key[1]}>>');
+    await closeApp(tester);
+  });
+
+  test('Deleting an icon keeps other placeholders stable in both font modes',
+      () async {
+    final helper = FileHelper();
+    await helper.saveImage([
+      [true]
+    ]);
+    final first = images.imageCache.keys.whereType<List>().single;
+    await helper.saveImageWithName([
+      [true, true]
+    ], 'Second');
+    final second = images.imageCache.keys.whereType<List>().last;
+    images.insertInlineImage(second);
+    final text = images.getController().text;
+    final converter = Converters();
+    final expected = await converter.messageTohex(text, false);
+    expect(expected, isNotEmpty);
+
+    await helper.deleteFile(first.first);
+    images.removeFromCache(first.first);
+    expect(images.imageCache.containsKey(first), isFalse);
+    expect(images.clipartsCache.containsKey(first.first), isFalse);
+    await helper.saveImageWithName([
+      [true]
+    ], 'Third');
+
+    final keys = images.imageCache.keys.whereType<List>();
+    expect(images.clipartsCache.keys,
+        unorderedEquals(keys.map((key) => key.first)));
+    expect(keys, hasLength(2));
+    expect(keys.map((key) => key[1]).toSet(), hasLength(2));
+    expect(images.clipartKey(second.first), same(second));
+    expect(await converter.messageTohex(text, false), expected);
+    GetIt.I<FontProvider>().changeFont('Test');
+    expect(await converter.messageTohex(text, false), expected);
   });
 
   testWidgets('Picker fits on a small screen', (tester) async {

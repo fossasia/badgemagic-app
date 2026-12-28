@@ -105,7 +105,18 @@ class InlineImageProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Object? clipartKey(String filename) => imageCache.keys
+      .whereType<List>()
+      .where((key) => key.length > 1 && key.first == filename)
+      .firstOrNull;
+
+  Object? imageKeyForIndex(int index) => imageCache.keys
+      .where((key) =>
+          key == index || (key is List && key.length > 1 && key[1] == index))
+      .firstOrNull;
+
   void removeFromCache(String filename) {
+    clipartsCache.remove(filename);
     imageCache.removeWhere(
       (key, value) => key is List && key.isNotEmpty && key[0] == filename,
     );

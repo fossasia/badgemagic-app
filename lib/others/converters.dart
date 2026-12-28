@@ -254,7 +254,8 @@ class Converters {
           }
         } else if (segment['type'] == 'image') {
           int index = segment['index'];
-          var key = controllerData.imageCache.keys.toList()[index];
+          final key = controllerData.imageKeyForIndex(index);
+          if (key == null) continue;
           List<List<int>> imageData;
           if (key is List) {
             String filename = key[0];
@@ -414,12 +415,8 @@ class Converters {
         }
       } else if (segment['type'] == 'image') {
         int index = segment['index'];
-        final key = controllerData.imageCache.keys.firstWhere(
-          (cacheKey) =>
-              cacheKey == index ||
-              (cacheKey is List && cacheKey.length > 1 && cacheKey[1] == index),
-          orElse: () => index,
-        );
+        final key = controllerData.imageKeyForIndex(index);
+        if (key == null) continue;
         List<List<int>> imageData;
         if (key is List) {
           String filename = key[0];

@@ -105,7 +105,6 @@ class _DrawBadgeState extends State<DrawBadge> {
           drawToggle.getDrawViewGrid(), customName);
     }
 
-    await fileHelper.generateClipartCache();
     ToastUtils().showToast(l10n.clipartSavedSuccessfully);
   }
 

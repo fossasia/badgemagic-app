@@ -23,13 +23,20 @@ class FileHelper {
   ImageUtils imageUtils = ImageUtils();
 
   void addToCache(Uint8List imageData, String filename) {
+    // Inline messages refer to the index in this key, so keep it on edits.
+    final existing = imageCacheProvider.clipartKey(filename);
+    if (existing != null) {
+      imageCacheProvider.imageCache[existing] = imageData;
+      imageCacheProvider.notify();
+      return;
+    }
     int key;
     if (imageCacheProvider.availableKeys.isNotEmpty) {
       key = imageCacheProvider.availableKeys.first;
       imageCacheProvider.availableKeys.remove(key);
     } else {
       key = imageCacheProvider.imageCache.length;
-      while (imageCacheProvider.imageCache.containsKey(key)) {
+      while (imageCacheProvider.imageKeyForIndex(key) != null) {
         key++;
       }
     }
@@ -74,11 +81,9 @@ class FileHelper {
   }
 
   Future<void> _addImageDataToCache(
-      List<List<dynamic>> imageData, String filename) async {
-    List<List<int>> intImageData =
-        imageData.map((list) => list.cast<int>()).toList();
-    Uint8List imageBytes =
-        await imageUtils.convert2DListToUint8List(intImageData);
+      List<List<int>> imageData, String filename) async {
+    final imageBytes = await imageUtils.convert2DListToUint8List(imageData);
+    imageCacheProvider.clipartsCache[filename] = imageData;
     addToCache(imageBytes, filename);
   }
 
@@ -90,25 +95,8 @@ class FileHelper {
       return false;
     }
 
-    logger.d('Updating clipart: $filename');
-    String jsonData = jsonEncode(trimmed);
-
-    final directory = await getApplicationDocumentsDirectory();
-    final filePath = '${directory.path}/$filename';
-
-    logger.d('File path: $filePath');
-
-    final file = File(filePath);
-
-    if (await file.exists()) {
-      logger.d('File found: $filename');
-      await file.writeAsString(jsonData);
-      logger.d('File content updated: $filename');
-    } else {
-      await file.create(recursive: true);
-      await file.writeAsString(jsonData);
-      logger.d('New file created and content written: $filename');
-    }
+    await FileStorage.write(filename, jsonEncode(trimmed));
+    await _addImageDataToCache(trimmed, filename);
     return true;
   }
 
@@ -125,18 +113,10 @@ class FileHelper {
       return 0;
     });
 
-    for (var file in files) {
-      if (file is File &&
-          file.path.endsWith('.json') &&
-          file.path.contains('data_')) {
-        final String content = await file.readAsString();
-        if (content.isNotEmpty) {
-          final List<dynamic> decodedData = jsonDecode(content);
-          final List<List<dynamic>> imageData =
-              decodedData.cast<List<dynamic>>();
-          await _addImageDataToCache(imageData, file.uri.pathSegments.last);
-        }
-      }
+    for (final file in files.whereType<File>()) {
+      final name = file.uri.pathSegments.last;
+      final image = imageCacheProvider.clipartsCache[name];
+      if (image != null) await _addImageDataToCache(image, name);
     }
   }
 
@@ -260,6 +240,7 @@ class FileHelper {
       logger.i('Adding new badge to cache: $cacheKey');
       cache.add(MapEntry(cacheKey, jsonData));
     }
+    imageCacheProvider.notify();
   }
 
   Future<void> getBadgeDataFiles() async {
@@ -550,8 +531,7 @@ class FileHelper {
         List<List<int>> intImageData =
             imageData.map((list) => list.cast<int>()).toList();
 
-        await _addImageDataToCache(imageData, newFilename);
-        imageCacheProvider.clipartsCache[newFilename] = intImageData;
+        await _addImageDataToCache(intImageData, newFilename);
 
         logger.d('Clipart imported successfully: $newFilename');
         ToastUtils().showToast('Clipart imported successfully!');
