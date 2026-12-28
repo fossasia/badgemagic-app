@@ -67,79 +67,74 @@ class SaveBadgeCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Badge name row (full width)
+            Semantics(
+              label:
+                  '${AppLocalizations.of(context)?.renameBadge ?? 'Rename badge'}: ${badgeData.key.endsWith('.json') ? badgeData.key.substring(0, badgeData.key.length - 5) : badgeData.key}',
+              button: true,
+              child: InkWell(
+                onTap: () {
+                  showDialog<void>(
+                    context: context,
+                    builder: (_) => RenameBadgeDialog(
+                      currentFilename: badgeData.key,
+                      badgeData: badgeData,
+                      refreshBadgesCallback: refreshBadgesCallback,
+                    ),
+                  );
+                },
+                borderRadius: BorderRadius.circular(AppRadius.small.r),
+                child: Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 6.h),
+                  margin: EdgeInsets.only(bottom: 8.h),
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: Colors.grey.shade400,
+                      width: 1,
+                    ),
+                    borderRadius: BorderRadius.circular(AppRadius.small.r),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          badgeData.key.endsWith('.json')
+                              ? badgeData.key.substring(
+                                  0, badgeData.key.length - 5)
+                              : badgeData.key,
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleMedium
+                              ?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      SizedBox(width: 4.w),
+                      Tooltip(
+                        message:
+                            AppLocalizations.of(context)?.renameBadge ??
+                                'Rename badge',
+                        triggerMode: TooltipTriggerMode.tap,
+                        child: Icon(
+                          Icons.drive_file_rename_outline,
+                          size: 18,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            // Action buttons row
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Flexible(
-                  child: Padding(
-                    padding: EdgeInsets.only(right: 8.w),
-                    child: Semantics(
-                      label:
-                          '${AppLocalizations.of(context)?.renameBadge ?? 'Rename badge'}: ${badgeData.key.endsWith('.json') ? badgeData.key.substring(0, badgeData.key.length - 5) : badgeData.key}',
-                      button: true,
-                      child: InkWell(
-                        onTap: () {
-                          showDialog<void>(
-                            context: context,
-                            builder: (_) => RenameBadgeDialog(
-                              currentFilename: badgeData.key,
-                              badgeData: badgeData,
-                              refreshBadgesCallback: refreshBadgesCallback,
-                            ),
-                          );
-                        },
-                        borderRadius: BorderRadius.circular(AppRadius.small.r),
-                        child: Container(
-                          padding: EdgeInsets.symmetric(
-                              horizontal: 8.w, vertical: 4.h),
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              color: Colors.grey.shade400,
-                              width: 1,
-                            ),
-                            borderRadius:
-                                BorderRadius.circular(AppRadius.small.r),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  badgeData.key.endsWith('.json')
-                                      ? badgeData.key.substring(
-                                          0, badgeData.key.length - 5)
-                                      : badgeData.key,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                  softWrap: true,
-                                  overflow: TextOverflow.ellipsis,
-                                  maxLines: 2,
-                                ),
-                              ),
-                              SizedBox(width: 4.w),
-                              Tooltip(
-                                message:
-                                    AppLocalizations.of(context)?.renameBadge ??
-                                        'Rename badge',
-                                triggerMode: TooltipTriggerMode.tap,
-                                child: Icon(
-                                  Icons.drive_file_rename_outline,
-                                  size: 16,
-                                  color: Colors.grey.shade600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
                 Consumer<SavedBadgeProvider>(
                   builder: (context, provider, widget) => Row(
                     mainAxisSize: MainAxisSize.min,
