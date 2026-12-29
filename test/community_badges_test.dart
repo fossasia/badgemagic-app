@@ -185,6 +185,28 @@ void main() {
     provider.dispose();
   });
 
+  test('a saved design is recognized until its badge is deleted', () async {
+    final badge = CommunityBadge.fromJson(_entry('one'));
+    Future<bool> isSavedAfterRestart() async {
+      final provider = CommunityBadgeProvider(
+          repository: CommunityBadgeRepository(
+              client: online(_index([_entry('one')]))));
+      await provider.load();
+      await provider.framesOf(badge);
+      final isSaved = provider.isSaved(badge);
+      if (!isSaved) await provider.save(badge);
+      provider.dispose();
+      return isSaved;
+    }
+
+    expect(await isSavedAfterRestart(), isFalse);
+    final file = File('${root.path}/documents/Design one.json');
+    final renamed = file.renameSync('${root.path}/documents/My badge.json');
+    expect(await isSavedAfterRestart(), isTrue);
+    renamed.deleteSync();
+    expect(await isSavedAfterRestart(), isFalse);
+  });
+
   Future<void> pumpScreen(WidgetTester tester, http.Client client,
       {Size size = const Size(360, 780), double textScale = 1}) async {
     tester.view.devicePixelRatio = 1;

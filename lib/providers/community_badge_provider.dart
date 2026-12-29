@@ -10,7 +10,8 @@ class CommunityBadgeProvider extends ChangeNotifier {
   final FileHelper _fileHelper;
   final Map<String, Future<BadgeFrames>> _frames = {};
   final Set<String> _saving = {};
-  final Set<String> _saved = {};
+  final Map<String, String> _bitmaps = {};
+  Set<String> _savedBitmaps = {};
   List<CommunityBadge> _badges = [];
   bool _isLoading = false;
   bool _isDisposed = false;
@@ -24,13 +25,17 @@ class CommunityBadgeProvider extends ChangeNotifier {
   List<CommunityBadge> get badges => _badges;
   bool get isLoading => _isLoading;
   bool isSaving(CommunityBadge badge) => _saving.contains(badge.id);
-  bool isSaved(CommunityBadge badge) => _saved.contains(badge.id);
+
+  /// Compares the pixels, as saved badges can be renamed or deleted.
+  bool isSaved(CommunityBadge badge) =>
+      _savedBitmaps.contains(_bitmaps[badge.id]);
 
   Future<void> load() async {
     if (_isLoading) return;
     _isLoading = true;
     notifyListeners();
     try {
+      await _loadSavedBitmaps();
       _badges = await _repository.loadIndex();
     } catch (e) {
       logger.e('Could not load the community badges: $e');
@@ -41,7 +46,28 @@ class CommunityBadgeProvider extends ChangeNotifier {
   }
 
   Future<BadgeFrames> framesOf(CommunityBadge badge) =>
-      _frames.putIfAbsent(badge.id, () => _repository.loadFrames(badge));
+      _frames.putIfAbsent(badge.id, () => _loadFrames(badge));
+
+  Future<BadgeFrames> _loadFrames(CommunityBadge badge) async {
+    final frames = await _repository.loadFrames(badge);
+    final data = CommunityBadgeConverter.toBadgeData(frames, badge.speed);
+    _bitmaps[badge.id] = data.messages.single.text.join();
+    _notify();
+    return frames;
+  }
+
+  Future<void> _loadSavedBitmaps() async {
+    try {
+      await _fileHelper.getBadgeDataFiles();
+    } catch (e) {
+      logger.w('Could not read the saved badges: $e');
+    }
+    _savedBitmaps = {
+      for (final badge in _fileHelper.imageCacheProvider.savedBadgeCache)
+        if (badge.value['messages'] case [{'text': final List text}])
+          text.join(),
+    };
+  }
 
   void retry(CommunityBadge badge) {
     _frames.remove(badge.id);
@@ -60,8 +86,7 @@ class CommunityBadgeProvider extends ChangeNotifier {
         'badge': data.toJson(),
       });
       if (!isImported) return false;
-      await _fileHelper.getBadgeDataFiles();
-      _saved.add(badge.id);
+      await _loadSavedBitmaps();
       return true;
     } catch (e) {
       logger.e('Could not save the community badge ${badge.id}: $e');
