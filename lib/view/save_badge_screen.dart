@@ -282,16 +282,44 @@ class _SaveBadgeScreenState extends State<SaveBadgeScreen> {
                                           selectionProvider.selectedBadges;
                                       List<Message> badgeDataList = [];
 
-                                      for (var badgeKey in selectedBadges) {
-                                        Map<String, dynamic> badgeData =
-                                            provider.savedBadgeCache
-                                                .firstWhere((element) =>
-                                                    element.key == badgeKey)
-                                                .value;
+                                      final selectedEntries = selectedBadges
+                                          .map((badgeKey) => provider
+                                              .savedBadgeCache
+                                              .firstWhere((element) =>
+                                                  element.key == badgeKey)
+                                              .value)
+                                          .toList();
 
-                                        final message = Message.fromJson(
-                                            badgeData['messages'][0]);
-                                        badgeDataList.add(message);
+                                      bool isReadyMade(
+                                          Map<String, dynamic> badgeData) {
+                                        final rawMessages =
+                                            badgeData['messages'] as List;
+                                        return rawMessages.length > 1 ||
+                                            (rawMessages.isNotEmpty &&
+                                                rawMessages[0]
+                                                        ['animationIndex'] !=
+                                                    null);
+                                      }
+
+                                      if (selectedEntries.length == 1) {
+                                        final rawMessages = selectedEntries
+                                            .first['messages'] as List;
+                                        for (final msg in rawMessages.take(8)) {
+                                          badgeDataList.add(Message.fromJson(
+                                              msg as Map<String, dynamic>));
+                                        }
+                                      } else if (selectedEntries
+                                          .any(isReadyMade)) {
+                                        toastUtils.showToast(
+                                            l10n.readyMadeSingleTransferOnly);
+                                        return;
+                                      } else {
+                                        for (final badgeData
+                                            in selectedEntries) {
+                                          final message = Message.fromJson(
+                                              badgeData['messages'][0]);
+                                          badgeDataList.add(message);
+                                        }
                                       }
                                       while (badgeDataList.length < 8) {
                                         badgeDataList.add(Message(text: []));
