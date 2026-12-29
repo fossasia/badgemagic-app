@@ -186,6 +186,15 @@ void main() {
     expect(result[2].sublist(0, 6), [0x00, 0x00, 0x00, 0x00, 0x00, 0x00]);
   });
 
+  test('timestamp should hold the year byte, month 1 to 12, day and time', () {
+    DataToByteArrayConverter converter = DataToByteArrayConverter();
+
+    var time = converter.getTime(DateTime(2026, 12, 22, 13, 5, 9));
+
+    // The firmware reads year 2000 + (byte - 208) and month 1 to 12.
+    expect(hexStringToByteArray(time), [0xEA, 0x0C, 0x16, 0x0D, 0x05, 0x09]);
+  });
+
   test('the 20 next bytes after the timestamp should all be equal to 0x00', () {
     DataToByteArrayConverter converter = DataToByteArrayConverter();
     var data = Data(messages: [
