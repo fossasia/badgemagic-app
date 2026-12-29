@@ -10,6 +10,7 @@ import 'package:badgemagic/providers/speed_dial_provider.dart';
 import 'package:badgemagic/providers/usb_transfer_provider.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:badgemagic/view/about_us_screen.dart';
+import 'package:badgemagic/view/community_badges_screen.dart';
 import 'package:badgemagic/view/draw_badge_screen.dart';
 import 'package:badgemagic/view/home_screen.dart';
 import 'package:badgemagic/view/save_badge_screen.dart';
@@ -158,6 +159,7 @@ class MyApp extends StatelessWidget {
                 '/drawBadge': (context) => const DrawBadge(),
                 '/savedBadge': (context) => const SaveBadgeScreen(),
                 '/savedClipart': (context) => const SavedClipartScreen(),
+                '/communityBadges': (context) => const CommunityBadgesScreen(),
                 '/aboutUs': (context) => const AboutUsScreen(),
                 '/settings': (context) => const SettingsScreen(),
               },

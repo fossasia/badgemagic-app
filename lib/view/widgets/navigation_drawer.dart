@@ -87,6 +87,12 @@ class _BMDrawerState extends State<BMDrawer> {
             routeName: '/savedClipart',
           ),
           _buildListTile(
+            index: 11,
+            icon: Icons.public,
+            title: l10n.communityBadges,
+            routeName: '/communityBadges',
+          ),
+          _buildListTile(
             index: 4,
             assetIcon: "assets/icons/setting.png",
             title: l10n.settings,
