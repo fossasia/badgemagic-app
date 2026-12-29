@@ -35,6 +35,30 @@
   "version": "Version",
   "createBadges": "Create Badges",
   "savedCliparts": "Saved Cliparts",
+  "communityBadges": "Community Badges",
+  "addToSavedBadges": "Add to Saved Badges",
+  "addedToSavedBadges": "Added to Saved Badges",
+  "couldNotAddDesign": "Could not add this design. Please try again.",
+  "couldNotLoadDesign": "Could not load. Tap to retry.",
+  "designCredit": "by {author} · {license}",
+  "@designCredit": {
+    "placeholders": {
+      "author": {
+        "type": "String"
+      },
+      "license": {
+        "type": "String"
+      }
+    }
+  },
+  "frameCount": "{count, plural, =1{1 frame} other{{count} frames}}",
+  "@frameCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "aboutUs": "About Us",
   "other": "Other",
   "shareApp": "Share App",
@@ -323,29 +347,5 @@
     }
   },
   "noBadgeConnectedViaUsb": "No badge connected via USB.",
-  "usbDataTransmissionError": "USB data transmission error.",
-  "communityBadges": "Community Badges",
-  "addToSavedBadges": "Add to Saved Badges",
-  "addedToSavedBadges": "Added to Saved Badges",
-  "couldNotAddDesign": "Could not add this design. Please try again.",
-  "couldNotLoadDesign": "Could not load. Tap to retry.",
-  "designCredit": "by {author} · {license}",
-  "@designCredit": {
-    "placeholders": {
-      "author": {
-        "type": "String"
-      },
-      "license": {
-        "type": "String"
-      }
-    }
-  },
-  "frameCount": "{count, plural, =1{1 frame} other{{count} frames}}",
-  "@frameCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  }
+  "usbDataTransmissionError": "USB data transmission error."
 }
