@@ -64,7 +64,15 @@ class _TransferDialogState extends State<_TransferDialog> {
   void _closeOnSuccess() {
     if (controller.status.value != BleDialogStatus.success) return;
     controller.status.removeListener(_closeOnSuccess);
-    Navigator.of(context).pop();
+    final route = ModalRoute.of(context);
+    // Already closed with Cancel, only its exit animation is still running.
+    if (route == null || !route.isActive) return;
+    // Another dialog may have opened on top, so close only this one.
+    if (route.isCurrent) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).removeRoute(route);
+    }
     ToastUtils().showToast(l10n.transferSucceeded);
   }
 
