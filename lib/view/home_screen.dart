@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:badgemagic/communication/completed_state.dart';
+import 'package:badgemagic/communication/transfer_cancellation.dart';
 import 'package:badgemagic/communication/ng_command_state.dart';
 import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/storage/badge_loader_helper.dart';
@@ -33,6 +34,7 @@ import 'package:badgemagic/view/widgets/badge_text_input_field.dart';
 import 'package:badgemagic/view/widgets/firmware_update_dialog.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog_controller.dart';
+import 'package:badgemagic/view/widgets/transfer_dialog.dart';
 import 'package:badgemagic/view/widgets/common_scaffold_widget.dart';
 import 'package:badgemagic/view/widgets/save_badge_dialog.dart';
 import 'package:badgemagic/view/widgets/animated_badge.dart';
@@ -838,40 +840,9 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<CompletedState?> _showBleTransferDialog(
       BuildContext context, InlineImageProvider inlineImageProvider) async {
-    final bleDialogController = GetIt.instance<BleDialogController>();
-    final l10n = GetIt.instance.get<LocalizationService>().l10n;
-    bleDialogController.update(
-        BleDialogStatus.searching, l10n.searchingDeviceBLE);
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) {
-        return ValueListenableBuilder<BleDialogStatus>(
-          valueListenable: bleDialogController.status,
-          builder: (context, status, _) {
-            return ValueListenableBuilder<double>(
-              valueListenable: bleDialogController.progress,
-              builder: (context, progress, _) {
-                return ValueListenableBuilder<String>(
-                  valueListenable: bleDialogController.message,
-                  builder: (context, message, _) {
-                    return BleProgressDialog(
-                      status: status,
-                      progress: progress,
-                      message: message,
-                    );
-                  },
-                );
-              },
-            );
-          },
-        );
-      },
-    );
-
-    try {
-      return await animationProvider.handleAnimationTransfer(
+    return runWithTransferDialog(
+      context,
+      () => animationProvider.handleAnimationTransfer(
         badgeData: badgeData,
         inlineImageProvider: inlineImageProvider,
         speedDialProvider: speedDialProvider,
@@ -879,23 +850,26 @@ class _HomeScreenState extends State<HomeScreen>
         marquee: animationProvider.isEffectActive(MarqueeEffect()),
         invert: animationProvider.isEffectActive(InvertLEDEffect()),
         context: context,
-      );
-    } catch (error) {
-      bleDialogController.update(
-        BleDialogStatus.error,
-        l10n.unknownError,
-      );
-      await Future.delayed(const Duration(milliseconds: 2000));
-      if (context.mounted) {
-        Navigator.of(context).pop();
-      }
-    }
-    return null;
+      ),
+    );
   }
 
-  Future<void> _sendViaUsb(UsbTransferProvider usbProvider) async {
+  Future<void> _sendViaUsb(
+      BuildContext context, UsbTransferProvider usbProvider) {
+    return runWithTransferDialog<void>(
+        context, () => _transferViaUsb(usbProvider));
+  }
+
+  Future<void> _transferViaUsb(UsbTransferProvider usbProvider) async {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
+    final dialogController = GetIt.instance<BleDialogController>();
+    final cancellation = TransferCancellation.startNew();
     final int aniIndex = animationProvider.getAnimationIndex() ?? 0;
+
+    void fail(String message) {
+      if (cancellation.isCancelled) return;
+      dialogController.update(BleDialogStatus.error, message);
+    }
 
     List<int>? generatedData;
     if (animationProvider.isGifActive || aniIndex >= 9) {
@@ -904,7 +878,7 @@ class _HomeScreenState extends State<HomeScreen>
         speedDialProvider.getOuterValue(),
       );
       if (generatedData == null || generatedData.isEmpty) {
-        ToastUtils().showErrorToast(l10n.couldNotGenerateAnimationData);
+        fail(l10n.couldNotGenerateAnimationData);
         return;
       }
     } else {
@@ -917,16 +891,16 @@ class _HomeScreenState extends State<HomeScreen>
         badgeData: badgeData,
       );
       if (generatedData == null || generatedData.isEmpty) {
-        ToastUtils().showErrorToast(l10n.pleaseEnterMessage);
+        fail(l10n.pleaseEnterMessage);
         return;
       }
     }
 
     try {
-      ToastUtils().showToast(l10n.searchingUsbBadge);
       bool connected = false;
       const int maxAttempts = 40;
       for (int attempt = 0; attempt < maxAttempts; attempt++) {
+        if (cancellation.isCancelled) return;
         connected = await usbProvider.connectHid(silent: true);
         if (connected) break;
         if (attempt < maxAttempts - 1) {
@@ -935,19 +909,30 @@ class _HomeScreenState extends State<HomeScreen>
       }
 
       if (!connected) {
-        ToastUtils().showErrorToast(l10n.noUsbBadgeFound);
+        fail(l10n.noUsbBadgeFound);
         return;
       }
 
-      final success = await usbProvider.writeBytes(generatedData, silent: true);
+      final success = await usbProvider.writeBytes(
+        generatedData,
+        silent: true,
+        isCancelled: () => cancellation.isCancelled,
+        onProgress: (progress) => dialogController.update(
+          BleDialogStatus.transferring,
+          l10n.transferring,
+          newProgress: progress,
+        ),
+      );
+      if (cancellation.isCancelled) return;
       if (success) {
-        ToastUtils().showToast(l10n.usbTransferSuccess);
+        dialogController.update(
+            BleDialogStatus.success, l10n.transferSucceeded);
       } else {
-        ToastUtils().showErrorToast(l10n.usbTransferFailed);
+        fail(l10n.usbTransferFailed);
       }
     } catch (e) {
       debugPrint("Error USB: $e");
-      ToastUtils().showErrorToast(l10n.usbTransferError);
+      fail(l10n.usbTransferError);
     }
   }
 
@@ -1057,7 +1042,7 @@ class _HomeScreenState extends State<HomeScreen>
                               color: colorAccent,
                               onTap: () async {
                                 Navigator.pop(bottomSheetContext);
-                                await _sendViaUsb(usbProvider);
+                                await _sendViaUsb(this.context, usbProvider);
                               },
                             ),
                         ],
