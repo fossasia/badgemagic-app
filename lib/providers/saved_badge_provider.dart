@@ -10,6 +10,7 @@ import 'package:badgemagic/others/converters.dart';
 import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/others/toast_utils.dart';
 import 'package:badgemagic/providers/speed_dial_provider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
@@ -125,6 +126,7 @@ class SavedBadgeProvider extends ChangeNotifier {
 
   void saveBadgeData(String filename, String message, bool isFlash,
       bool isMarquee, bool isInvert, int? speed, int animation) async {
+    if (kIsWeb) return;
     Data data = await getBadgeData(
       message,
       isFlash,
@@ -143,6 +145,7 @@ class SavedBadgeProvider extends ChangeNotifier {
 
   Future<void> updateBadgeData(String filename, String message, bool isFlash,
       bool isMarquee, bool isInvert, int? speed, int animation) async {
+    if (kIsWeb) return;
     String cleanFilename = filename;
     if (cleanFilename.endsWith('.json')) {
       cleanFilename = cleanFilename.substring(0, cleanFilename.length - 5);
@@ -184,6 +187,7 @@ class SavedBadgeProvider extends ChangeNotifier {
         }
 
         await BadgeTextStorage.saveOriginalText('$cleanFilename.json', message);
+        fileHelper.imageCacheProvider.notify();
 
         logger.i('Successfully updated badge: $cleanFilename');
       } else {

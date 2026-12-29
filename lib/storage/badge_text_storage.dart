@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:badgemagic/others/byte_array_utils.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path_provider/path_provider.dart';
 
 /// A utility class to store and retrieve the original text of badges
@@ -11,6 +12,7 @@ class BadgeTextStorage {
   /// Save the original text for a badge
   static Future<void> saveOriginalText(
       String badgeFilename, String originalText) async {
+    if (kIsWeb) return;
     try {
       Map<String, String> textStorage = await _getTextStorage();
 
@@ -26,6 +28,7 @@ class BadgeTextStorage {
 
   /// Get the original text for a badge
   static Future<String> getOriginalText(String badgeFilename) async {
+    if (kIsWeb) return '';
     try {
       Map<String, String> textStorage = await _getTextStorage();
 
@@ -39,6 +42,7 @@ class BadgeTextStorage {
   /// Move the original text mapping from oldFilename to newFilename
   static Future<void> moveOriginalText(
       String oldFilename, String newFilename) async {
+    if (kIsWeb) return;
     try {
       Map<String, String> textStorage = await _getTextStorage();
       if (textStorage.containsKey(oldFilename)) {
@@ -54,6 +58,7 @@ class BadgeTextStorage {
 
   /// Delete the original text for a badge
   static Future<void> deleteOriginalText(String badgeFilename) async {
+    if (kIsWeb) return;
     try {
       Map<String, String> textStorage = await _getTextStorage();
 
@@ -69,6 +74,7 @@ class BadgeTextStorage {
 
   /// Get the text storage file
   static Future<Map<String, String>> _getTextStorage() async {
+    if (kIsWeb) return {};
     try {
       final directory = await getApplicationDocumentsDirectory();
       final file = File('${directory.path}/$_textStorageFileName');
@@ -100,6 +106,7 @@ class BadgeTextStorage {
 
   /// Save the text storage to file
   static Future<void> _saveTextStorage(Map<String, String> textStorage) async {
+    if (kIsWeb) return;
     try {
       final directory = await getApplicationDocumentsDirectory();
       final file = File('${directory.path}/$_textStorageFileName');

@@ -5,6 +5,7 @@ import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/models/data.dart';
 import 'package:badgemagic/providers/badge_message_provider.dart'
     show modeValueMap;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:path_provider/path_provider.dart';
 
 /// Helper class for loading and parsing badge data and original text from disk.
@@ -17,6 +18,10 @@ class BadgeLoaderHelper {
   /// Throws if the badge file is not found or cannot be parsed.
   static Future<(String, Data, Map<String, dynamic>?)> loadBadgeDataAndText(
       String badgeFilename) async {
+    if (kIsWeb) {
+      throw UnsupportedError(
+          'Loading saved badges from disk is not supported on Web.');
+    }
     Map<String, dynamic>? savedData;
     String badgeText = "";
     Data? badgeData;
@@ -26,7 +31,8 @@ class BadgeLoaderHelper {
       final file = File(filePath);
       if (await file.exists()) {
         final jsonString = await file.readAsString();
-        savedData = jsonDecode(jsonString) as Map<String, dynamic>;
+        savedData = FileHelper.normalizeBadge(
+            jsonDecode(jsonString) as Map<String, dynamic>);
       } else {
         throw Exception("Badge file not found: $filePath");
       }

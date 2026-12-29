@@ -105,6 +105,11 @@ class ScanState extends NormalBleState {
         scanFilter: ScanFilter(
           withServices: [targetServiceUuid],
         ),
+        platformConfig: PlatformConfig(
+          web: WebOptions(
+            optionalServices: [targetServiceUuid, ngServiceUuid],
+          ),
+        ),
       );
 
       timeoutTimer = Timer(const Duration(seconds: 15), () async {

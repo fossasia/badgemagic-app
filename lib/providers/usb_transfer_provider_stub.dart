@@ -13,7 +13,10 @@ class UsbTransferProvider with ChangeNotifier {
 
   Future<bool> connectHid({bool silent = false}) async => false;
 
-  Future<bool> writeBytes(List<int> bytes, {bool silent = false}) async =>
+  Future<bool> writeBytes(List<int> bytes,
+          {bool silent = false,
+          void Function(double progress)? onProgress,
+          bool Function()? isCancelled}) async =>
       false;
 
   Future<void> disconnectUsb() async {}

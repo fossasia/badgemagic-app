@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:badgemagic/l10n/app_localizations.dart';
 import 'package:path_provider/path_provider.dart';
@@ -31,6 +32,7 @@ class LocalizationService {
   }
 
   Future<Locale?> loadSavedLocale() async {
+    if (kIsWeb) return null;
     try {
       final file = await _getLocaleFile();
       if (await file.exists()) {
@@ -44,6 +46,7 @@ class LocalizationService {
   }
 
   Future<void> saveLocale(Locale locale) async {
+    if (kIsWeb) return;
     try {
       final file = await _getLocaleFile();
       await file.writeAsString(locale.languageCode);
