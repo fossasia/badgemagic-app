@@ -89,26 +89,33 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }
 
+  Future<void> settle(WidgetTester tester) async {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+
   testWidgets(
       'Save button stays visible and opens dialog for ready-made animation',
       (tester) async {
     await pumpHome(tester);
 
-    await tester.tap(find.text('Animation'));
-    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const ValueKey('tab_animation')));
+    await settle(tester);
 
     final heartsTile = find.byKey(const ValueKey('ani_18'));
     await tester.ensureVisible(heartsTile);
     await tester.tap(heartsTile);
-    await tester.pump(const Duration(milliseconds: 400));
+    await settle(tester);
 
     expect(find.text('Save'), findsOneWidget);
     await tester.tap(find.text('Save'));
-    await tester.pump(const Duration(milliseconds: 400));
+    await settle(tester);
 
     expect(find.byType(SaveBadgeDialog), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 2));
   });
 
   test('SavedBadgeProvider saves and restores Beating Hearts animation',
