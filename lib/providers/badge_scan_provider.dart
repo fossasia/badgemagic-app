@@ -31,7 +31,7 @@ class BadgeScanProvider with ChangeNotifier {
     _isStreamingEnabled = prefs.getBool('badge_streaming_mode') ?? false;
 
     final storedNames = prefs.getStringList('badge_names');
-    if (storedNames != null && storedNames.isNotEmpty) {
+    if (storedNames != null) {
       _badgeNames = storedNames;
     }
 

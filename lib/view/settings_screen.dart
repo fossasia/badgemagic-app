@@ -528,64 +528,71 @@ class SettingsScreenState extends State<SettingsScreen> {
                   if (_controllers.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8.0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              TextButton(
-                                onPressed: () => setState(() {
-                                  _selectedControllers
-                                    ..clear()
-                                    ..addAll(_controllers);
-                                }),
-                                child: Text(l10n.selectAll),
-                              ),
-                              TextButton(
-                                onPressed: () => setState(() {
-                                  _selectedControllers.clear();
-                                }),
-                                child: Text(l10n.clearAll),
-                              ),
-                            ],
-                          ),
-                          if (_selectedControllers.isNotEmpty)
-                            ElevatedButton.icon(
-                              onPressed: () {
-                                final remaining = <TextEditingController>[];
-                                final toDispose = <TextEditingController>[];
-                                for (final controller in _controllers) {
-                                  if (_selectedControllers
-                                      .contains(controller)) {
-                                    toDispose.add(controller);
-                                  } else {
-                                    remaining.add(controller);
-                                  }
-                                }
-                                setState(() {
-                                  _controllers = remaining;
-                                  _selectedControllers.clear();
-                                });
-                                for (final controller in toDispose) {
-                                  controller.dispose();
-                                }
-                                provider.setBadgeNames(
-                                  _controllers
-                                      .map((c) => c.text.trim())
-                                      .toList(),
-                                );
-                              },
-                              icon: const Icon(Icons.delete, size: 18),
-                              label: Text(l10n.removeWithCount(
-                                  _selectedControllers.length.toString())),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: colorError,
-                                foregroundColor: colorOnPrimary,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 8),
-                              ),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            Wrap(
+                              spacing: 4,
+                              children: [
+                                TextButton(
+                                  onPressed: () => setState(() {
+                                    _selectedControllers
+                                      ..clear()
+                                      ..addAll(_controllers);
+                                  }),
+                                  child: Text(l10n.selectAll),
+                                ),
+                                TextButton(
+                                  onPressed: () => setState(() {
+                                    _selectedControllers.clear();
+                                  }),
+                                  child: Text(l10n.clearAll),
+                                ),
+                              ],
                             ),
-                        ],
+                            if (_selectedControllers.isNotEmpty)
+                              ElevatedButton.icon(
+                                onPressed: () {
+                                  final remaining = <TextEditingController>[];
+                                  final toDispose = <TextEditingController>[];
+                                  for (final controller in _controllers) {
+                                    if (_selectedControllers
+                                        .contains(controller)) {
+                                      toDispose.add(controller);
+                                    } else {
+                                      remaining.add(controller);
+                                    }
+                                  }
+                                  setState(() {
+                                    _controllers = remaining;
+                                    _selectedControllers.clear();
+                                  });
+                                  for (final controller in toDispose) {
+                                    controller.dispose();
+                                  }
+                                  provider.setBadgeNames(
+                                    _controllers
+                                        .map((c) => c.text.trim())
+                                        .toList(),
+                                  );
+                                },
+                                icon: const Icon(Icons.delete, size: 18),
+                                label: Text(l10n.removeWithCount(
+                                    _selectedControllers.length.toString())),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: colorError,
+                                  foregroundColor: colorOnPrimary,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 8),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ..._controllers.map((controller) {

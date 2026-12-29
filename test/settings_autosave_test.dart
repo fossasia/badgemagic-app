@@ -146,13 +146,28 @@ void main() {
     await tester.enterText(find.byType(TextField).at(0), '');
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Remove (1)'));
+    final removeButton = find.text('Remove (1)');
+    await tester.ensureVisible(removeButton);
+    await tester.tap(removeButton);
     await tester.pumpAndSettle();
 
+    expect(find.byType(TextField), findsOneWidget);
     expect(find.text('vblab2'), findsOneWidget);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getStringList('badge_names'), ['vblab2']);
 
     await tester.pumpWidget(const SizedBox());
+  });
+
+  test('Explicitly empty badge-name list stays empty across reload', () async {
+    final provider = BadgeScanProvider();
+    await Future<void>.delayed(Duration.zero);
+    provider.setBadgeNames(['', '  ']);
+    await Future<void>.delayed(Duration.zero);
+
+    final reloaded = BadgeScanProvider();
+    await Future<void>.delayed(Duration.zero);
+    expect(reloaded.isLoaded, isTrue);
+    expect(reloaded.badgeNames, isEmpty);
   });
 }
