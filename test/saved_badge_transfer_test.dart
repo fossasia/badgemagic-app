@@ -23,6 +23,7 @@ import 'package:universal_ble/universal_ble.dart';
 
 class _FakeBle extends UniversalBlePlatform {
   int scans = 0;
+  bool scanFails = false;
 
   @override
   Future<AvailabilityState> getBluetoothAvailabilityState() async =>
@@ -32,6 +33,7 @@ class _FakeBle extends UniversalBlePlatform {
   Future<void> startScan(
       {ScanFilter? scanFilter, PlatformConfig? platformConfig}) async {
     scans++;
+    if (scanFails) throw Exception('scan refused');
   }
 
   @override
@@ -135,6 +137,10 @@ void main() {
 
     await tester.pump(const Duration(seconds: 16));
     await settle(tester);
+    expect(
+        find.text('Badge not found. Turn it on, put it in Bluetooth mode '
+            'and try again.'),
+        findsOneWidget);
     expect(find.text('OK'), findsOneWidget);
     await tester.tap(find.text('OK'));
     await settle(tester);
@@ -149,6 +155,18 @@ void main() {
     await tester.tap(transferButton);
     await settle(tester);
     await expectSearchThenError(tester);
+  });
+
+  testWidgets('A failed scan does not say the badge is missing',
+      (tester) async {
+    ble.scanFails = true;
+    await pumpScreen(tester);
+    await selectFirstTwo(tester);
+    await tester.tap(transferButton);
+    await settle(tester);
+    expect(find.text('Scan error occurred'), findsOneWidget);
+    expect(find.textContaining('Badge not found'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('Dialog closes by itself after a successful transfer',
