@@ -116,7 +116,12 @@ class UsbTransferProvider with ChangeNotifier {
     }
   }
 
-  Future<bool> writeBytes(List<int> bytes, {bool silent = false}) async {
+  /// Reports the written share to [onProgress] and stops early, returning
+  /// false, once [isCancelled] is true.
+  Future<bool> writeBytes(List<int> bytes,
+      {bool silent = false,
+      void Function(double progress)? onProgress,
+      bool Function()? isCancelled}) async {
     if (!isConnected) {
       if (!silent) ToastUtils().showErrorToast(_l10n.noBadgeConnectedViaUsb);
       return false;
@@ -126,6 +131,7 @@ class UsbTransferProvider with ChangeNotifier {
       const int hidDataChunkSize = 64;
 
       for (int i = 0; i < bytes.length; i += hidDataChunkSize) {
+        if (isCancelled?.call() ?? false) return false;
         int end = (i + hidDataChunkSize < bytes.length)
             ? i + hidDataChunkSize
             : bytes.length;
@@ -146,6 +152,7 @@ class UsbTransferProvider with ChangeNotifier {
               .sendReport(Uint8List.fromList(chunk), reportId: 0x00);
         }
 
+        onProgress?.call(end / bytes.length);
         await Future.delayed(const Duration(milliseconds: 50));
       }
 

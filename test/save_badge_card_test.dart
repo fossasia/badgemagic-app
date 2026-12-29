@@ -94,16 +94,16 @@ void main() {
     expect(find.byIcon(Icons.edit), findsOneWidget);
     expect(find.byIcon(Icons.edit_outlined), findsNothing);
 
-    // Enter selection mode via long-press and verify tapping name box toggles selection instead of opening RenameBadgeDialog.
+    // Tapping the name box still opens RenameBadgeDialog even when selected.
     await tester.longPress(find.byType(SaveBadgeCard));
     await tester.pump(const Duration(milliseconds: 300));
     expect(tester.widget<SaveBadgeCard>(find.byType(SaveBadgeCard)).isSelected,
         isTrue);
     await tester.tap(find.byKey(const Key('badge_name_box')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byType(RenameBadgeDialog), findsNothing);
+    expect(find.byType(RenameBadgeDialog), findsOneWidget);
     expect(tester.widget<SaveBadgeCard>(find.byType(SaveBadgeCard)).isSelected,
-        isFalse);
+        isTrue);
 
     await tester.pumpWidget(const SizedBox());
   });

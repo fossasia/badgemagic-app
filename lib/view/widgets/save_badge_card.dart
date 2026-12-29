@@ -13,6 +13,7 @@ import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:badgemagic/view/home_screen.dart';
 import 'package:badgemagic/view/widgets/badge_delete_dialog.dart';
+import 'package:badgemagic/view/widgets/transfer_dialog.dart';
 import 'package:badgemagic/view/widgets/qr_share_dialog.dart';
 import 'package:badgemagic/view/widgets/rename_badge_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -67,63 +68,60 @@ class SaveBadgeCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Consumer<BadgeSlotProvider>(
-              builder: (context, selectionProvider, _) {
-                final isSelectionMode =
-                    selectionProvider.selectedBadges.isNotEmpty;
-                return InkWell(
-                  onTap: isSelectionMode
-                      ? onTap
-                      : () {
-                          showDialog<void>(
-                            context: context,
-                            builder: (_) => RenameBadgeDialog(
-                              currentFilename: badgeData.key,
-                              badgeData: badgeData,
-                              refreshBadgesCallback: refreshBadgesCallback,
-                            ),
-                          );
-                        },
-                  onLongPress: onLongPress,
-                  borderRadius: BorderRadius.circular(AppRadius.small.r),
-                  child: Container(
-                    key: const Key('badge_name_box'),
-                    width: double.infinity,
-                    padding:
-                        EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
-                    decoration: BoxDecoration(
-                      border: Border.all(
-                        color: Colors.grey.shade400,
-                        width: 1,
-                      ),
-                      borderRadius: BorderRadius.circular(AppRadius.small.r),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            badgeData.key.endsWith('.json')
-                                ? badgeData.key
-                                    .substring(0, badgeData.key.length - 5)
-                                : badgeData.key,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                            softWrap: true,
-                          ),
-                        ),
-                        SizedBox(width: 8.w),
-                        Icon(
-                          Icons.drive_file_rename_outline,
-                          size: 18,
-                          color: Colors.grey.shade600,
-                        ),
-                      ],
-                    ),
+            InkWell(
+              onTap: () {
+                final slotProvider =
+                    Provider.of<BadgeSlotProvider>(context, listen: false);
+                showDialog<void>(
+                  context: context,
+                  builder: (_) => RenameBadgeDialog(
+                    currentFilename: badgeData.key,
+                    badgeData: badgeData,
+                    refreshBadgesCallback: (renamedBadge) {
+                      slotProvider.renameSelection(
+                          badgeData.key, renamedBadge.key);
+                      return refreshBadgesCallback(renamedBadge);
+                    },
                   ),
                 );
               },
+              onLongPress: onLongPress,
+              borderRadius: BorderRadius.circular(AppRadius.small.r),
+              child: Container(
+                key: const Key('badge_name_box'),
+                width: double.infinity,
+                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: Colors.grey.shade400,
+                    width: 1,
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.small.r),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        badgeData.key.endsWith('.json')
+                            ? badgeData.key
+                                .substring(0, badgeData.key.length - 5)
+                            : badgeData.key,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                        softWrap: true,
+                      ),
+                    ),
+                    SizedBox(width: 8.w),
+                    Icon(
+                      Icons.drive_file_rename_outline,
+                      size: 18,
+                      color: Colors.grey.shade600,
+                    ),
+                  ],
+                ),
+              ),
             ),
             SizedBox(height: 4.h),
             Consumer<SavedBadgeProvider>(
@@ -171,8 +169,11 @@ class SaveBadgeCard extends StatelessWidget {
                       color: colorOnSurface,
                     ),
                     onPressed: () {
-                      badge.checkAndTransfer(null, null, null, null, null, null,
-                          badgeData.value, true, context);
+                      runWithTransferDialog(
+                        context,
+                        () => badge.checkAndTransfer(null, null, null, null,
+                            null, null, badgeData.value, true, context),
+                      );
                     },
                   ),
                   IconButton(
