@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get_it/get_it.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:badgemagic/others/toast_utils.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class RenameBadgeDialog extends StatefulWidget {
   final String currentFilename;
@@ -49,6 +51,13 @@ class _RenameBadgeDialogState extends State<RenameBadgeDialog> {
   }
 
   Future<void> _onRename() async {
+    if (kIsWeb) {
+      ToastUtils().showErrorToast(
+        'Renaming badges is not supported on Web yet.',
+      );
+      Navigator.of(context).pop();
+      return;
+    }
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
     final newName = _nameController.text.trim();
 

@@ -11,6 +11,7 @@ import 'package:badgemagic/others/image_utils.dart';
 import 'package:badgemagic/others/toast_utils.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:get_it/get_it.dart';
@@ -40,6 +41,7 @@ class FileHelper {
 
   Future<void> generateClipartCache() async {
     imageCacheProvider.clipartsCache.clear();
+    if (kIsWeb) return;
     final directory = await getApplicationDocumentsDirectory();
     final List<FileSystemEntity> files = directory.listSync();
     for (final file in files) {
@@ -80,6 +82,7 @@ class FileHelper {
   }
 
   Future<bool> updateClipart(String filename, List<List<int>> image) async {
+    if (kIsWeb) return false;
     final List<List<int>> trimmed =
         ClipartImageProcessor.trimEmptyPadding(image);
     if (trimmed.isEmpty) {
@@ -110,6 +113,7 @@ class FileHelper {
   }
 
   Future<void> loadImageCacheFromFiles() async {
+    if (kIsWeb) return;
     await generateClipartCache();
     await getBadgeDataFiles();
     final directory = await getApplicationDocumentsDirectory();
@@ -130,6 +134,7 @@ class FileHelper {
   }
 
   Future<bool> saveImage(List<List<bool>> imageData) async {
+    if (kIsWeb) return false;
     List<List<int>> image = List.generate(
         imageData.length, (i) => List<int>.filled(imageData[i].length, 0));
 
@@ -163,6 +168,7 @@ class FileHelper {
   }
 
   Future<dynamic> readFromFile(String filename) async {
+    if (kIsWeb) return null;
     try {
       final path = await FileStorage.filePath(filename);
       final file = File(path);
@@ -180,6 +186,7 @@ class FileHelper {
   }
 
   Future<void> updateBadgeText(String filename, List<String> newText) async {
+    if (kIsWeb) return;
     try {
       final directory = await getApplicationDocumentsDirectory();
       final filePath = '${directory.path}/$filename';
@@ -218,6 +225,7 @@ class FileHelper {
   }
 
   Future<void> saveBadgeData(Data data, String filename, bool invert) async {
+    if (kIsWeb) return;
     try {
       Map<String, dynamic> jsonData = data.toJson();
       jsonData['messages'][0]['invert'] = invert;
@@ -252,11 +260,13 @@ class FileHelper {
   }
 
   Future<void> getBadgeDataFiles() async {
+    if (kIsWeb) return;
     imageCacheProvider.savedBadgeCache = await readBadgeFiles();
   }
 
   static Future<List<MapEntry<String, Map<String, dynamic>>>>
       readBadgeFiles() async {
+    if (kIsWeb) return [];
     final directory = await getApplicationDocumentsDirectory();
     final List<FileSystemEntity> files = directory.listSync();
     final badgeDataList = <MapEntry<String, Map<String, dynamic>>>[];
@@ -296,6 +306,12 @@ class FileHelper {
       Data.fromJson(normalizeBadge(jsonData));
 
   Future<void> shareBadgeData(String filename) async {
+    if (kIsWeb) {
+      ToastUtils().showErrorToast(
+        'Sharing badge files is not supported on Web yet.',
+      );
+      return;
+    }
     try {
       final directory = await getApplicationDocumentsDirectory();
       final filePath = '${directory.path}/$filename';
@@ -318,6 +334,7 @@ class FileHelper {
   }
 
   Future<void> deleteFile(String filename) async {
+    if (kIsWeb) return;
     try {
       final directory = await getApplicationDocumentsDirectory();
       final filePath = '${directory.path}/$filename';
@@ -334,6 +351,7 @@ class FileHelper {
   }
 
   Future<bool> renameBadge(String oldFilename, String newName) async {
+    if (kIsWeb) return false;
     try {
       final directory = await getApplicationDocumentsDirectory();
       final oldPath = '${directory.path}/$oldFilename';
@@ -372,9 +390,9 @@ class FileHelper {
 
   Future<void> saveImageWithName(
       List<List<bool>> imageData, String customName) async {
+    if (kIsWeb) return;
     List<List<int>> image = List.generate(
         imageData.length, (i) => List<int>.filled(imageData[i].length, 0));
-
     for (int i = 0; i < imageData.length; i++) {
       for (int j = 0; j < imageData[i].length; j++) {
         image[i][j] = imageData[i][j] ? 1 : 0;
@@ -394,6 +412,12 @@ class FileHelper {
   }
 
   Future<bool> importBadgeFromJson(Map<String, dynamic> json) async {
+    if (kIsWeb) {
+      ToastUtils().showErrorToast(
+        'Importing badges on Web is not supported yet.',
+      );
+      return false;
+    }
     try {
       Map<String, dynamic> badgeJson;
       String baseName;
@@ -430,6 +454,12 @@ class FileHelper {
   }
 
   Future<bool> importBadgeData(BuildContext context) async {
+    if (kIsWeb) {
+      ToastUtils().showErrorToast(
+        'Importing badge files is not supported on Web yet.',
+      );
+      return false;
+    }
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -489,6 +519,12 @@ class FileHelper {
   }
 
   Future<bool> importClipart(BuildContext context) async {
+    if (kIsWeb) {
+      ToastUtils().showErrorToast(
+        'Importing cliparts is not supported on Web yet.',
+      );
+      return false;
+    }
     try {
       final result = await FilePicker.pickFiles(
         type: FileType.custom,
@@ -545,6 +581,12 @@ class FileHelper {
   }
 
   Future<void> exportClipart(String filename) async {
+    if (kIsWeb) {
+      ToastUtils().showErrorToast(
+        'Exporting cliparts is not supported on Web yet.',
+      );
+      return;
+    }
     try {
       final directory = await getApplicationDocumentsDirectory();
       final filePath = '${directory.path}/$filename';

@@ -50,6 +50,7 @@ import '../providers/firmware_update_ble.dart';
 
 import '../models/hardware_variant.dart';
 import '../providers/usb_transfer_provider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class HomeScreen extends StatelessWidget {
   final String? savedBadgeFilename;
@@ -828,6 +829,12 @@ class _BadgeEditorState extends State<_BadgeEditor>
     }
 
     if (widget.savedBadgeFilename != null) {
+      if (kIsWeb) {
+        ToastUtils().showErrorToast(
+          'Saving badges locally is not supported on Web yet.',
+        );
+        return;
+      }
       SavedBadgeProvider savedBadgeProvider = SavedBadgeProvider();
       String baseFilename = widget.savedBadgeFilename!;
       if (baseFilename.endsWith('.json')) {
@@ -1040,10 +1047,11 @@ class _BadgeEditorState extends State<_BadgeEditor>
                         );
                       }
 
-                      final bool supportsUsb = Platform.isAndroid ||
-                          Platform.isWindows ||
-                          Platform.isLinux ||
-                          Platform.isMacOS;
+                      final bool supportsUsb = !kIsWeb &&
+                          (Platform.isAndroid ||
+                              Platform.isWindows ||
+                              Platform.isLinux ||
+                              Platform.isMacOS);
 
                       return Wrap(
                         alignment: WrapAlignment.center,

@@ -13,12 +13,19 @@ import 'package:get_it/get_it.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 Future<void> showBadgeQrDialog(
   BuildContext context,
   Map<String, dynamic> badgeJson,
   String name,
 ) async {
+  if (kIsWeb) {
+    ToastUtils().showErrorToast(
+      'QR sharing is not supported on Web yet.',
+    );
+    return;
+  }
   final String? payload = QrCodeHelper.encode(badgeJson, name);
 
   if (payload == null) {
@@ -52,6 +59,12 @@ class _QrShareScreenState extends State<QrShareScreen> {
   AppLocalizations get _l10n => GetIt.instance.get<LocalizationService>().l10n;
 
   Future<void> _shareQrImage() async {
+    if (kIsWeb) {
+      ToastUtils().showErrorToast(
+        'Sharing QR images is not supported on Web yet.',
+      );
+      return;
+    }
     try {
       final boundary =
           _qrKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;

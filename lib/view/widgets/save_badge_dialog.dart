@@ -12,6 +12,7 @@ import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:get_it/get_it.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class SaveBadgeDialog extends StatelessWidget {
   final SpeedDialProvider speed;
@@ -107,6 +108,13 @@ class SaveBadgeDialog extends StatelessWidget {
                     )),
                 TextButton(
                   onPressed: () async {
+                    if (kIsWeb) {
+                      ToastUtils().showErrorToast(
+                        'Saving badges locally is not supported on Web yet.',
+                      );
+                      Navigator.pop(context);
+                      return;
+                    }
                     final directory = await getApplicationDocumentsDirectory();
                     final trimmedBadgeName = badgeNameController.text.trim();
                     final filePath = '${directory.path}/$trimmedBadgeName.json';

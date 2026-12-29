@@ -14,6 +14,7 @@ import '../../others/toast_utils.dart';
 import '../../providers/badge_scan_provider.dart';
 import '../../providers/firmware_update_usb.dart';
 import '../../providers/firmware_update_ble.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class FirmwareUpdateDialog extends StatefulWidget {
   final String version;
@@ -174,7 +175,7 @@ class _FirmwareUpdateDialogState extends State<FirmwareUpdateDialog> {
         });
       }
 
-      if (Platform.isAndroid) {
+      if (!kIsWeb && Platform.isAndroid) {
         await _flasher.flashMergedBinary(
           firmwareData: firmwareData,
           onProgress: (progress) {
@@ -186,7 +187,7 @@ class _FirmwareUpdateDialogState extends State<FirmwareUpdateDialog> {
             }
           },
         );
-      } else if (Platform.isLinux) {
+      } else if (!kIsWeb && Platform.isLinux) {
         await _flasher.flashMergedBinaryLinux(
             firmwareData: firmwareData,
             onProgress: (progress) {
@@ -285,7 +286,7 @@ class _FirmwareUpdateDialogState extends State<FirmwareUpdateDialog> {
             },
             child: Text(l10n.laterButton),
           ),
-          if (Platform.isAndroid || Platform.isLinux)
+          if (!kIsWeb && (Platform.isAndroid || Platform.isLinux))
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.red,

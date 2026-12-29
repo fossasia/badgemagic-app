@@ -8,6 +8,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:get_it/get_it.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class QrScanScreen extends StatefulWidget {
   const QrScanScreen({super.key});
@@ -48,6 +49,12 @@ class _QrScanScreenState extends State<QrScanScreen> {
   }
 
   Future<void> _pickFromGallery() async {
+    if (kIsWeb) {
+      ToastUtils().showErrorToast(
+        'Reading QR from gallery image is not supported on Web yet.',
+      );
+      return;
+    }
     if (_handled) return;
     try {
       final result = await FilePicker.pickFile(

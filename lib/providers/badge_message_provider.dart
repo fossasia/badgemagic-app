@@ -24,6 +24,7 @@ import 'package:provider/provider.dart';
 
 import 'package:badgemagic/view/widgets/ble_progress_dialog.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog_controller.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 Map<int, Mode> modeValueMap = {
   0: Mode.left,
@@ -164,7 +165,7 @@ class BadgeMessageProvider {
       }
     }
 
-    if (Platform.isAndroid) {
+    if (!kIsWeb && Platform.isAndroid) {
       PermissionStatus connectStatus = await Permission.bluetoothConnect.status;
 
       if (!connectStatus.isGranted) {
