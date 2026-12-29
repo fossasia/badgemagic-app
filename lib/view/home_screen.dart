@@ -51,16 +51,44 @@ import '../providers/firmware_update_ble.dart';
 import '../models/hardware_variant.dart';
 import '../providers/usb_transfer_provider.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends StatelessWidget {
   final String? savedBadgeFilename;
 
   const HomeScreen({super.key, this.savedBadgeFilename});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  Widget build(BuildContext context) {
+    final editor = _BadgeEditor(savedBadgeFilename: savedBadgeFilename);
+    if (savedBadgeFilename == null) return editor;
+
+    // Saved badges have their own draft and preview for the life of this route.
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => InlineImageProvider.forEditor(
+              context.read<InlineImageProvider>()),
+        ),
+        ChangeNotifierProvider(create: (_) => AnimationBadgeProvider()),
+        ChangeNotifierProvider(
+          create: (ctx) =>
+              SpeedDialProvider(ctx.read<AnimationBadgeProvider>()),
+        ),
+      ],
+      child: editor,
+    );
+  }
 }
 
-class _HomeScreenState extends State<HomeScreen>
+class _BadgeEditor extends StatefulWidget {
+  final String? savedBadgeFilename;
+
+  const _BadgeEditor({this.savedBadgeFilename});
+
+  @override
+  State<_BadgeEditor> createState() => _BadgeEditorState();
+}
+
+class _BadgeEditorState extends State<_BadgeEditor>
     with
         TickerProviderStateMixin,
         AutomaticKeepAliveClientMixin,
@@ -72,10 +100,8 @@ class _HomeScreenState extends State<HomeScreen>
   late final SpeedDialProvider speedDialProvider;
   final BadgeMessageProvider badgeData = BadgeMessageProvider();
   final ImageUtils imageUtils = ImageUtils();
-  final InlineImageProvider inlineImageProvider =
-      GetIt.instance<InlineImageProvider>();
-  final TextEditingController inlineImageController =
-      GetIt.instance.get<InlineImageProvider>().getController();
+  final sharedImages = GetIt.instance<InlineImageProvider>();
+  late final TextEditingController inlineImageController;
 
   final l10n = GetIt.instance.get<LocalizationService>().l10n;
 
@@ -103,6 +129,7 @@ class _HomeScreenState extends State<HomeScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    inlineImageController = context.read<InlineImageProvider>().getController();
     inlineImageController.addListener(handleTextChange);
     _setPortraitOrientation();
     animationProvider = context.read<AnimationBadgeProvider>();
@@ -110,6 +137,11 @@ class _HomeScreenState extends State<HomeScreen>
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _startImageCaching();
+      if (!mounted) return;
+      if (widget.savedBadgeFilename != null) {
+        await _loadBadgeDataFromDisk(widget.savedBadgeFilename!);
+        return;
+      }
       await loadPreferences();
 
       final usbPrefs = await SharedPreferences.getInstance();
@@ -118,11 +150,7 @@ class _HomeScreenState extends State<HomeScreen>
       }
 
       if (!mounted) return;
-      inlineImageProvider.setContext(context);
-
-      if (widget.savedBadgeFilename != null) {
-        await _loadBadgeDataFromDisk(widget.savedBadgeFilename!);
-      }
+      sharedImages.setContext(context);
 
       inlineImageController.addListener(_debouncedSavePreferences);
       animationProvider.addListener(_debouncedSavePreferences);
@@ -237,8 +265,7 @@ class _HomeScreenState extends State<HomeScreen>
     try {
       final (badgeText, badgeData, savedData) =
           await BadgeLoaderHelper.loadBadgeDataAndText(badgeFilename);
-
-      inlineImageController.text = badgeText;
+      if (!mounted) return;
 
       animationProvider.removeEffect(effectMap[0]);
       animationProvider.removeEffect(effectMap[1]);
@@ -258,6 +285,7 @@ class _HomeScreenState extends State<HomeScreen>
         animationProvider.addEffect(effectMap[0]);
       }
 
+      inlineImageController.text = badgeText;
       int modeValue = BadgeLoaderHelper.parseAnimationMode(message.mode);
       animationProvider.setAnimationMode(animationMap[modeValue]);
 
@@ -272,6 +300,7 @@ class _HomeScreenState extends State<HomeScreen>
           "${l10n.editingBadge}: ${badgeFilename.substring(0, badgeFilename.length - 5)}");
     } catch (e, st) {
       debugPrint("Failed to load badge data: $e\n$st");
+      if (!mounted) return;
       ToastUtils().showToast(l10n.failedToLoadBadgeData);
     }
   }
@@ -284,11 +313,9 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _startImageCaching() async {
-    if (!inlineImageProvider.isCacheInitialized) {
-      await inlineImageProvider.generateImageCache();
-      setState(() {
-        inlineImageProvider.isCacheInitialized = true;
-      });
+    if (!sharedImages.isCacheInitialized) {
+      await sharedImages.generateImageCache();
+      if (mounted) setState(() {});
     }
   }
 
@@ -298,6 +325,7 @@ class _HomeScreenState extends State<HomeScreen>
     WidgetsBinding.instance.removeObserver(this);
     inlineImageController.removeListener(handleTextChange);
     inlineImageController.removeListener(_debouncedSavePreferences);
+    if (widget.savedBadgeFilename != null) inlineImageController.dispose();
     animationProvider.removeListener(_debouncedSavePreferences);
     speedDialProvider.removeListener(_debouncedSavePreferences);
     _tabController.dispose();
@@ -818,11 +846,7 @@ class _HomeScreenState extends State<HomeScreen>
 
       ToastUtils().showToast(l10n.badgeUpdatedSuccessfully);
       if (!mounted) return;
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        '/savedBadge',
-        (route) => false,
-      );
+      Navigator.of(context).pop();
     } else {
       showDialog(
         context: context,
@@ -937,6 +961,7 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   void _showTransferBottomSheet(BuildContext context) {
+    final inlineImageProvider = context.read<InlineImageProvider>();
     FocusManager.instance.primaryFocus?.unfocus();
     showModalBottomSheet(
       context: context,
@@ -979,7 +1004,7 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                   SizedBox(height: 20.h),
                   Consumer<UsbTransferProvider>(
-                    builder: (context, usbProvider, _) {
+                    builder: (_, usbProvider, child) {
                       Widget option({
                         required String label,
                         required IconData icon,

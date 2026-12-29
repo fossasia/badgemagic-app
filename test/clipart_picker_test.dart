@@ -1,5 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:badgemagic/others/converters.dart';
+import 'package:badgemagic/view/widgets/save_badge_card.dart';
+
+import 'package:badgemagic/badge_effect/flash_effect.dart';
+import 'package:badgemagic/others/globals.dart' show scaffoldMessengerKey;
 import 'package:badgemagic/l10n/app_localizations.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
@@ -10,6 +16,7 @@ import 'package:badgemagic/providers/service_locator.dart';
 import 'package:badgemagic/providers/speed_dial_provider.dart';
 import 'package:badgemagic/providers/usb_transfer_provider.dart';
 import 'package:badgemagic/view/home_screen.dart';
+import 'package:badgemagic/view/save_badge_screen.dart';
 import 'package:badgemagic/view/widgets/badge_clipart_picker.dart';
 import 'package:badgemagic/view/widgets/badge_text_input_field.dart';
 import 'package:badgemagic/view/widgets/speed_dial.dart';
@@ -59,8 +66,13 @@ void main() {
     tester.view.padding =
         const FakeViewPadding(top: 24 * 3, bottom: _navigationBar * 3);
     addTearDown(tester.view.reset);
-    await tester.runAsync(images.generateImageCache);
-    images.isCacheInitialized = true;
+    await tester.runAsync(() async {
+      final loading = images.generateImageCache();
+      expect(images.generateImageCache(), same(loading));
+      await loading;
+      expect(images.isCacheInitialized, isTrue);
+      expect(images.vectors.toSet(), hasLength(images.vectors.length));
+    });
     await tester.pumpWidget(
       MultiProvider(
         providers: [
@@ -77,12 +89,13 @@ void main() {
         ],
         child: ScreenUtilInit(
           designSize: const Size(360, 690),
-          builder: (_, __) => const MaterialApp(
-            localizationsDelegates: [
+          builder: (_, __) => MaterialApp(
+            scaffoldMessengerKey: scaffoldMessengerKey,
+            localizationsDelegates: const [
               ...AppLocalizations.localizationsDelegates,
               flutter_localizations.GlobalMaterialLocalizations.delegate,
             ],
-            home: HomeScreen(),
+            home: const HomeScreen(),
           ),
         ),
       ),
@@ -106,6 +119,100 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 2));
   }
+
+  testWidgets('Editing a saved badge keeps the home draft and its settings',
+      (tester) async {
+    final file = File('${documents.path}/Card.json');
+    const original =
+        '{"messages":[{"text":["aa"],"mode":"0x01","speed":"0x60","flash":true}]}';
+    file.writeAsStringSync(original);
+    final texts = File('${documents.path}/badge_original_texts.json');
+    texts.writeAsStringSync('{"Card.json":"Saved"}');
+    await pumpHome(tester);
+    final field = find.byType(BadgeTextInputField);
+    final home = tester.element(field);
+    final draft = images.getController();
+    draft.value = const TextEditingValue(
+        text: 'My draft', selection: TextSelection.collapsed(offset: 2));
+    home.read<SpeedDialProvider>().setDialValue(3);
+    await tester.pump();
+    home.read<AnimationBadgeProvider>().stopAnimation();
+    await settle(tester);
+
+    // Let file I/O complete while the animated preview continues to run.
+    Future<void> waitFor(bool Function() ready) async {
+      for (var i = 0; i < 100 && !ready(); i++) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(ready(), isTrue);
+    }
+
+    Navigator.of(home)
+        .push(MaterialPageRoute(builder: (_) => const SaveBadgeScreen()));
+    await settle(tester);
+    for (final save in [false, true]) {
+      await tester.tap(find.byIcon(Icons.edit));
+      await settle(tester);
+      await tester.tap(find.text('Yes'));
+      await settle(tester);
+      final editor = tester.widget<BadgeTextInputField>(field).controller;
+      await waitFor(() => editor.text == 'Saved');
+      expect(draft.text, 'My draft');
+      final editing = tester.element(field);
+      expect(editing.read<SpeedDialProvider>().getOuterValue(), 7);
+      expect(
+          editing.read<AnimationBadgeProvider>().isEffectActive(FlashEffect()),
+          isTrue);
+
+      final local = editing.read<InlineImageProvider>();
+      expect(local.imageCache, same(images.imageCache));
+      expect(local.vectors, same(images.vectors));
+      expect(local.getController(), isNot(same(draft)));
+      editor.text = 'Changed';
+      if (save) {
+        await tester.tap(find.text('Save'));
+        await waitFor(() =>
+            find.byType(HomeScreen, skipOffstage: false).evaluate().length ==
+            1);
+        expect(texts.readAsStringSync(), '{"Card.json":"Changed"}');
+        final expected = await Converters().messageTohex('Changed', false);
+        final saved = jsonDecode(file.readAsStringSync());
+        expect(saved['messages'][0]['text'], expected);
+        final card = tester.widget<SaveBadgeCard>(find.byType(SaveBadgeCard));
+        expect(card.badgeData.value['messages'][0]['text'], expected);
+      } else {
+        await openPicker(tester);
+        await tester.tap(find
+            .descendant(
+                of: find.byType(BadgeClipartPicker),
+                matching: find.byType(Image))
+            .first);
+        await settle(tester);
+        expect(editor.text, contains('<<'));
+        await tester.tap(find.byIcon(Icons.close));
+        await settle(tester);
+        await tester.binding.handlePopRoute();
+        expect(file.readAsStringSync(), original);
+      }
+      await settle(tester);
+      expect(find.byType(SaveBadgeScreen), findsOneWidget);
+    }
+
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(tester.widget<BadgeTextInputField>(field).controller, same(draft));
+    expect(draft.text, 'My draft');
+    expect(draft.selection.baseOffset, 2);
+    expect(home.read<SpeedDialProvider>().getOuterValue(), 3);
+    expect(home.read<AnimationBadgeProvider>().isEffectActive(FlashEffect()),
+        isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('badge_text'), 'My draft');
+    expect(prefs.getInt('badge_speed'), 3);
+    await closeApp(tester);
+  });
 
   testWidgets('Picker leaves the dial and the text field untouched',
       (tester) async {

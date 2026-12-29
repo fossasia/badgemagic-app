@@ -7,6 +7,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 class InlineImageProvider extends ChangeNotifier {
+  InlineImageProvider();
+
+  // Share the library but keep cursor, controller and frame selection local.
+  InlineImageProvider.forEditor(InlineImageProvider library) {
+    vectors = library.vectors;
+    imageCache = library.imageCache;
+    clipartsCache = library.clipartsCache;
+  }
+
   Future<void> reloadSavedBadgeCache() async {
     savedBadgeCache = await FileHelper.readBadgeFiles();
     notifyListeners();
@@ -94,7 +103,11 @@ class InlineImageProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> generateImageCache() async {
+  Future<void>? _loading;
+  Future<void> generateImageCache() =>
+      _loading ??= _generateImageCache().whenComplete(() => _loading = null);
+
+  Future<void> _generateImageCache() async {
     imageCache.clear();
     FileHelper fileHelper = FileHelper();
     await initVectors();
@@ -106,6 +119,7 @@ class InlineImageProvider extends ChangeNotifier {
       imageCache[x] = unit8List;
     }
     await fileHelper.loadImageCacheFromFiles();
+    isCacheInitialized = true;
     notifyListeners();
   }
 

@@ -1,8 +1,10 @@
 import 'package:badgemagic/constants.dart';
+import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:badgemagic/view/widgets/vector_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:provider/provider.dart';
 
 /// Opens the clipart picker as a panel that slides up from the bottom.
 ///
@@ -21,6 +23,8 @@ Future<void> showBadgeClipartPicker(
   final double height = (screenHeight - anchorBottom)
       .clamp(screenHeight * 0.4, screenHeight * 0.7);
 
+  // The modal opens above the editor's provider scope.
+  final editor = context.read<InlineImageProvider>();
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: colorSurfaceMuted,
@@ -34,13 +38,15 @@ Future<void> showBadgeClipartPicker(
     ),
     builder: (_) => SizedBox(
       height: height,
-      child: const SafeArea(top: false, child: BadgeClipartPicker()),
+      child: SafeArea(top: false, child: BadgeClipartPicker(editor: editor)),
     ),
   );
 }
 
 class BadgeClipartPicker extends StatefulWidget {
-  const BadgeClipartPicker({super.key});
+  final InlineImageProvider editor;
+
+  const BadgeClipartPicker({super.key, required this.editor});
 
   @override
   State<BadgeClipartPicker> createState() => _BadgeClipartPickerState();
@@ -89,7 +95,8 @@ class _BadgeClipartPickerState extends State<BadgeClipartPicker> {
               trackVisibility: true,
               thickness: 4.0,
               radius: const Radius.circular(AppRadius.medium),
-              child: VectorGridView(controller: _controller),
+              child: VectorGridView(
+                  controller: _controller, editor: widget.editor),
             ),
           ),
         ),
