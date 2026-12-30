@@ -876,6 +876,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
           textController: inlineImageController,
           isInverse: animationProvider.isEffectActive(InvertLEDEffect()),
           initialName: suggestedName,
+          sourceFilename: widget.savedBadgeFilename,
           isSaveAs: true,
         ),
       );

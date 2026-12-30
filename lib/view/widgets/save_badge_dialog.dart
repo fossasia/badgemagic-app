@@ -21,6 +21,7 @@ class SaveBadgeDialog extends StatefulWidget {
   final AnimationBadgeProvider animationProvider;
   final TextEditingController textController;
   final String? initialName;
+  final String? sourceFilename;
   final bool isSaveAs;
 
   const SaveBadgeDialog({
@@ -30,6 +31,7 @@ class SaveBadgeDialog extends StatefulWidget {
     required this.animationProvider,
     required this.speed,
     this.initialName,
+    this.sourceFilename,
     this.isSaveAs = false,
   });
 
@@ -131,31 +133,53 @@ class _SaveBadgeDialogState extends State<SaveBadgeDialog> {
       ToastUtils().showToast(l10n.badgeNameEmpty);
       return;
     }
-    if (FileHelper.hasPathSeparator(trimmedBadgeName)) {
+    if (FileHelper.hasPathSeparator(trimmedBadgeName) ||
+        FileHelper.isReservedBadgeName(trimmedBadgeName)) {
       ToastUtils().showToast(l10n.badgeNameInvalidCharacters);
       return;
     }
 
-    final directory = await getApplicationDocumentsDirectory();
-    final filePath = '${directory.path}/$trimmedBadgeName.json';
-    final file = File(filePath);
-
-    final files = directory.listSync();
-    String? caseInsensitiveMatch;
-    for (final f in files) {
-      if (f is File) {
-        final filename = f.path.split(Platform.pathSeparator).last;
-        if (filename.toLowerCase().endsWith('.json')) {
-          final baseName = filename.substring(0, filename.length - 5).trim();
-          if (baseName.toLowerCase() == trimmedBadgeName.toLowerCase()) {
-            caseInsensitiveMatch = filename;
-            break;
-          }
-        }
+    if (widget.isSaveAs && widget.sourceFilename != null) {
+      final trimmedSource = widget.sourceFilename!.trim();
+      final sourceBase = trimmedSource.toLowerCase().endsWith('.json')
+          ? trimmedSource.substring(0, trimmedSource.length - 5).trim()
+          : trimmedSource;
+      if (sourceBase.isNotEmpty &&
+          trimmedBadgeName.toLowerCase() == sourceBase.toLowerCase()) {
+        ToastUtils().showToast(l10n.pleaseEnterNewBadgeName);
+        return;
       }
     }
 
-    final bool caseSensitiveExists = await file.exists();
+    String? caseInsensitiveMatch;
+    late final bool caseSensitiveExists;
+    try {
+      final directory = await getApplicationDocumentsDirectory();
+      final filePath = '${directory.path}/$trimmedBadgeName.json';
+      final file = File(filePath);
+
+      final files = directory.listSync();
+      for (final f in files) {
+        if (f is File) {
+          final filename = f.path.split(Platform.pathSeparator).last;
+          if (filename.toLowerCase() == 'badge_original_texts.json') continue;
+          if (filename.toLowerCase().endsWith('.json')) {
+            final baseName = filename.substring(0, filename.length - 5).trim();
+            if (baseName.toLowerCase() == trimmedBadgeName.toLowerCase()) {
+              caseInsensitiveMatch = filename;
+              break;
+            }
+          }
+        }
+      }
+
+      caseSensitiveExists = await file.exists();
+    } catch (_) {
+      if (mounted) {
+        ToastUtils().showToast(l10n.couldNotSaveBadge);
+      }
+      return;
+    }
     if (!mounted) return;
 
     if (caseSensitiveExists) {

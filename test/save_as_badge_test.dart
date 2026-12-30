@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:badgemagic/l10n/app_localizations.dart';
@@ -196,6 +197,12 @@ void main() {
             '$fittingEmojiName.json', [fittingEmojiName]),
         '${'A' * 196}😀 2',
       );
+
+      final multiByteName = 'é' * 125;
+      final byteLimited =
+          FileHelper.suggestCopyName('$multiByteName.json', [multiByteName]);
+      expect(utf8.encode('$byteLimited.json').length, lessThanOrEqualTo(255));
+      expect(byteLimited, '${'é' * 124} 2');
     });
 
     test('suggestSaveAsName reads existing files on disk', () async {
@@ -229,6 +236,8 @@ void main() {
         (tester) async {
       const longOriginalName = 'My very long conference greeting badge';
       await tester.runAsync(() => seedSavedBadge(longOriginalName, 'Hello'));
+      final originalFile = File('${documents.path}/$longOriginalName.json');
+      final originalJsonBefore = originalFile.readAsStringSync();
       await pumpApp(tester, const SaveBadgeScreen());
 
       await tester.tap(find.byIcon(Icons.edit));
@@ -278,14 +287,14 @@ void main() {
       await settle(tester);
 
       expect(find.byType(SaveBadgeScreen), findsOneWidget);
-      expect(
-        File('${documents.path}/$longOriginalName.json').existsSync(),
-        isTrue,
-      );
-      expect(
-        File('${documents.path}/$longOriginalName 2.json').existsSync(),
-        isTrue,
-      );
+      expect(originalFile.existsSync(), isTrue);
+      expect(originalFile.readAsStringSync(), originalJsonBefore);
+      final copyFile = File('${documents.path}/$longOriginalName 2.json');
+      expect(copyFile.existsSync(), isTrue);
+      expect(copyFile.readAsStringSync(), isNot(originalJsonBefore));
+      final copyJson =
+          jsonDecode(copyFile.readAsStringSync()) as Map<String, dynamic>;
+      expect((copyJson['messages'] as List).isNotEmpty, isTrue);
       await tester.runAsync(() async {
         expect(
           await BadgeTextStorage.getOriginalText('$longOriginalName.json'),
@@ -297,6 +306,50 @@ void main() {
         );
       });
       expect(find.byType(SaveBadgeCard), findsNWidgets(2));
+
+      await closeApp(tester);
+    });
+
+    testWidgets('Save as refuses to overwrite the original source badge',
+        (tester) async {
+      await tester.runAsync(() => seedSavedBadge('Heart', 'Hello'));
+      final originalFile = File('${documents.path}/Heart.json');
+      final originalJsonBefore = originalFile.readAsStringSync();
+      await pumpApp(tester, const SaveBadgeScreen());
+
+      await tester.tap(find.byIcon(Icons.edit));
+      await settle(tester);
+      await waitFor(tester, () => editorController(tester).text == 'Hello');
+
+      editorController(tester).text = 'Changed';
+      await tester.pump();
+
+      await tester.tap(find.text('Save'));
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('save_changes_save_as_option')));
+      await settle(tester);
+
+      for (final candidate in ['Heart', 'heart']) {
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(SaveBadgeDialog),
+            matching: find.byType(TextField),
+          ),
+          candidate,
+        );
+        await tester.tap(
+          find.descendant(
+            of: find.byType(SaveBadgeDialog),
+            matching: find.text('Save'),
+          ),
+        );
+        await settle(tester);
+
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.text('Overwrite'), findsNothing);
+        expect(find.byType(SaveBadgeDialog), findsOneWidget);
+        expect(originalFile.readAsStringSync(), originalJsonBefore);
+      }
 
       await closeApp(tester);
     });

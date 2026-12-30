@@ -446,14 +446,20 @@ class FileHelper {
     return trimmed;
   }
 
+  /// Returns true when [name] matches the internal text-metadata filename.
+  static bool isReservedBadgeName(String name) =>
+      _stripJsonExtension(name).toLowerCase() == 'badge_original_texts';
+
   /// Suggests a copy name such as `"Greeting 2"` for a saved badge,
   /// incrementing any existing copy number (`2..99`) and avoiding conflicts
-  /// with [existingNames] case-insensitively.
+  /// with [existingNames] case-insensitively while respecting UTF-16 and
+  /// POSIX UTF-8 filename byte limits (`<name>.json` <= [maxUtf8Bytes]).
   static String suggestCopyName(
     String currentFilename,
     Iterable<String> existingNames, {
     String fallbackBase = 'Badge',
     int maxLength = 200,
+    int maxUtf8Bytes = 255,
   }) {
     var clean = _stripJsonExtension(currentFilename);
     if (clean.isEmpty) {
@@ -478,12 +484,17 @@ class FileHelper {
     final existingLower = existingNames
         .map((name) => _stripJsonExtension(name).toLowerCase())
         .toSet();
+    final extensionUtf8Bytes = utf8.encode('.json').length;
 
     for (int counter = nextNumber;; counter++) {
       final suffix = ' $counter';
       final maxRootLen = (maxLength - suffix.length).clamp(0, root.length);
-      final truncatedRoot = root.length > maxRootLen
-          ? _truncateToGraphemeBoundary(root, maxRootLen)
+      final maxRootUtf8Bytes =
+          (maxUtf8Bytes - extensionUtf8Bytes - utf8.encode(suffix).length)
+              .clamp(0, maxUtf8Bytes);
+      final truncatedRoot = (root.length > maxRootLen ||
+              utf8.encode(root).length > maxRootUtf8Bytes)
+          ? _truncateToGraphemeBoundary(root, maxRootLen, maxRootUtf8Bytes)
           : root;
       final candidate = '$truncatedRoot$suffix';
       if (!existingLower.contains(candidate.toLowerCase())) {
@@ -492,11 +503,21 @@ class FileHelper {
     }
   }
 
-  static String _truncateToGraphemeBoundary(String input, int maxCodeUnits) {
+  static String _truncateToGraphemeBoundary(
+    String input,
+    int maxCodeUnits,
+    int maxUtf8Bytes,
+  ) {
     final buffer = StringBuffer();
+    int usedUtf8Bytes = 0;
     for (final grapheme in input.characters) {
-      if (buffer.length + grapheme.length > maxCodeUnits) break;
+      final graphemeBytes = utf8.encode(grapheme).length;
+      if (buffer.length + grapheme.length > maxCodeUnits ||
+          usedUtf8Bytes + graphemeBytes > maxUtf8Bytes) {
+        break;
+      }
       buffer.write(grapheme);
+      usedUtf8Bytes += graphemeBytes;
     }
     return buffer.toString().trimRight();
   }
