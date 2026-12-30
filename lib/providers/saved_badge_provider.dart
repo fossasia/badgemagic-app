@@ -145,7 +145,8 @@ class SavedBadgeProvider extends ChangeNotifier {
     return true;
   }
 
-  Future<void> updateBadgeData(String filename, String message, bool isFlash,
+  /// Updates an existing saved badge on disk and in cache, returning whether it succeeded.
+  Future<bool> updateBadgeData(String filename, String message, bool isFlash,
       bool isMarquee, bool isInvert, int? speed, int animation) async {
     String cleanFilename = filename;
     if (cleanFilename.endsWith('.json')) {
@@ -191,18 +192,23 @@ class SavedBadgeProvider extends ChangeNotifier {
         fileHelper.imageCacheProvider.notify();
 
         logger.i('Successfully updated badge: $cleanFilename');
+        return true;
       } else {
         logger.e('Badge file not found for updating: $filePath');
-        fileHelper.saveBadgeData(data, cleanFilename, isInvert);
+        if (!await fileHelper.saveBadgeData(data, cleanFilename, isInvert)) {
+          return false;
+        }
         await BadgeTextStorage.saveOriginalText('$cleanFilename.json', message);
+        return true;
       }
     } catch (e) {
       logger.e('Error updating badge: $e');
-      fileHelper.saveBadgeData(data, cleanFilename, isInvert);
+      if (!await fileHelper.saveBadgeData(data, cleanFilename, isInvert)) {
+        return false;
+      }
       await BadgeTextStorage.saveOriginalText('$cleanFilename.json', message);
+      return true;
     }
-
-    logger.d('Updated badge with new text: $message');
   }
 
   Future<Data> getBadgeData(String text, bool flash, bool marq, bool isInverted,
@@ -371,28 +377,4 @@ class SavedBadgeProvider extends ChangeNotifier {
   }
 
   Map<String, dynamic> getSavedBadgeDataMap() => savedBadgeData;
-
-  Future<bool> showEditBadgeConfirmation(BuildContext context) async {
-    final l10n = GetIt.instance.get<LocalizationService>().l10n;
-
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.editBadge),
-        content: Text(l10n.editBadgeConfirmation),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.no),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.yes),
-          ),
-        ],
-      ),
-    );
-
-    return result ?? false;
-  }
 }

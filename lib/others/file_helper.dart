@@ -257,6 +257,7 @@ class FileHelper {
       logger.i('Adding new badge to cache: $cacheKey');
       cache.add(MapEntry(cacheKey, jsonData));
     }
+    imageCacheProvider.notify();
   }
 
   Future<void> getBadgeDataFiles() async {
@@ -435,6 +436,97 @@ class FileHelper {
       counter++;
     }
     return candidate;
+  }
+
+  static String _stripJsonExtension(String filename) {
+    final trimmed = filename.trim();
+    if (trimmed.toLowerCase().endsWith('.json')) {
+      return trimmed.substring(0, trimmed.length - 5).trim();
+    }
+    return trimmed;
+  }
+
+  /// Suggests a copy name such as `"Greeting 2"` for a saved badge,
+  /// incrementing any existing copy number (`2..99`) and avoiding conflicts
+  /// with [existingNames] case-insensitively.
+  static String suggestCopyName(
+    String currentFilename,
+    Iterable<String> existingNames, {
+    String fallbackBase = 'Badge',
+    int maxLength = 200,
+  }) {
+    var clean = _stripJsonExtension(currentFilename);
+    if (clean.isEmpty) {
+      clean = fallbackBase;
+    }
+
+    String root = clean;
+    int nextNumber = 2;
+    final match = RegExp(r'^(.*?)\s+(\d+)$').firstMatch(clean);
+    if (match != null) {
+      final rootPart = match.group(1)!.trimRight();
+      final parsed = int.tryParse(match.group(2)!);
+      if (rootPart.isNotEmpty &&
+          parsed != null &&
+          parsed >= 2 &&
+          parsed <= 99) {
+        root = rootPart;
+        nextNumber = parsed + 1;
+      }
+    }
+
+    final existingLower = existingNames
+        .map((name) => _stripJsonExtension(name).toLowerCase())
+        .toSet();
+
+    for (int counter = nextNumber;; counter++) {
+      final suffix = ' $counter';
+      final maxRootLen = (maxLength - suffix.length).clamp(0, root.length);
+      final truncatedRoot = root.length > maxRootLen
+          ? _truncateToGraphemeBoundary(root, maxRootLen)
+          : root;
+      final candidate = '$truncatedRoot$suffix';
+      if (!existingLower.contains(candidate.toLowerCase())) {
+        return candidate;
+      }
+    }
+  }
+
+  static String _truncateToGraphemeBoundary(String input, int maxCodeUnits) {
+    final buffer = StringBuffer();
+    for (final grapheme in input.characters) {
+      if (buffer.length + grapheme.length > maxCodeUnits) break;
+      buffer.write(grapheme);
+    }
+    return buffer.toString().trimRight();
+  }
+
+  /// Returns a suggested unique name for "Save as" when editing [currentFilename].
+  Future<String> suggestSaveAsName(
+    String currentFilename, {
+    String fallbackBase = 'Badge',
+  }) async {
+    final existingNames = <String>{
+      ...imageCacheProvider.savedBadgeCache.map((e) => e.key),
+    };
+    try {
+      final directory = await getApplicationDocumentsDirectory();
+      for (final entity in directory.listSync()) {
+        if (entity is File && entity.path.toLowerCase().endsWith('.json')) {
+          final name = entity.uri.pathSegments.last;
+          if (name != 'badge_original_texts.json') {
+            existingNames.add(name);
+          }
+        }
+      }
+    } catch (e) {
+      logger.w('Could not list saved badges for Save as suggestion: $e');
+    }
+    return suggestCopyName(
+      currentFilename,
+      existingNames,
+      fallbackBase: fallbackBase,
+    );
   }
 
   Future<bool> importBadgeData(BuildContext context) async {

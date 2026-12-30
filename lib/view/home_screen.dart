@@ -8,6 +8,7 @@ import 'package:badgemagic/communication/ng_command_state.dart';
 import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/storage/badge_loader_helper.dart';
 import 'package:badgemagic/others/converters.dart';
+import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/others/globals.dart';
 import 'package:badgemagic/others/image_utils.dart';
 import 'package:badgemagic/others/toast_utils.dart';
@@ -37,6 +38,7 @@ import 'package:badgemagic/view/widgets/ble_progress_dialog_controller.dart';
 import 'package:badgemagic/view/widgets/transfer_dialog.dart';
 import 'package:badgemagic/view/widgets/common_scaffold_widget.dart';
 import 'package:badgemagic/view/widgets/save_badge_dialog.dart';
+import 'package:badgemagic/view/widgets/save_changes_dialog.dart';
 import 'package:badgemagic/view/widgets/animated_badge.dart';
 import 'package:badgemagic/view/widgets/special_animation_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -828,25 +830,58 @@ class _BadgeEditorState extends State<_BadgeEditor>
     }
 
     if (widget.savedBadgeFilename != null) {
-      SavedBadgeProvider savedBadgeProvider = SavedBadgeProvider();
-      String baseFilename = widget.savedBadgeFilename!;
-      if (baseFilename.endsWith('.json')) {
-        baseFilename = baseFilename.substring(0, baseFilename.length - 5);
+      final choice = await showDialog<SaveChangesAction>(
+        context: context,
+        builder: (_) => const SaveChangesDialog(),
+      );
+      if (choice == null || !mounted) return;
+
+      if (choice == SaveChangesAction.save) {
+        final savedBadgeProvider = SavedBadgeProvider();
+        String baseFilename = widget.savedBadgeFilename!;
+        if (baseFilename.endsWith('.json')) {
+          baseFilename = baseFilename.substring(0, baseFilename.length - 5);
+        }
+
+        final updated = await savedBadgeProvider.updateBadgeData(
+          baseFilename,
+          inlineImageController.text,
+          animationProvider.isEffectActive(FlashEffect()),
+          animationProvider.isEffectActive(MarqueeEffect()),
+          animationProvider.isEffectActive(InvertLEDEffect()),
+          speedDialProvider.getOuterValue(),
+          animationProvider.getAnimationIndex() ?? 1,
+        );
+        if (!mounted) return;
+        if (!updated) {
+          ToastUtils().showToast(l10n.couldNotSaveBadge);
+          return;
+        }
+
+        ToastUtils().showToast(l10n.badgeUpdatedSuccessfully);
+        Navigator.of(context).pop();
+        return;
       }
 
-      await savedBadgeProvider.updateBadgeData(
-        baseFilename,
-        inlineImageController.text,
-        animationProvider.isEffectActive(FlashEffect()),
-        animationProvider.isEffectActive(MarqueeEffect()),
-        animationProvider.isEffectActive(InvertLEDEffect()),
-        speedDialProvider.getOuterValue(),
-        animationProvider.getAnimationIndex() ?? 1,
+      final suggestedName = await FileHelper().suggestSaveAsName(
+        widget.savedBadgeFilename!,
+        fallbackBase: l10n.badge,
       );
-
-      ToastUtils().showToast(l10n.badgeUpdatedSuccessfully);
       if (!mounted) return;
-      Navigator.of(context).pop();
+      final savedCopy = await showDialog<bool>(
+        context: context,
+        builder: (context) => SaveBadgeDialog(
+          speed: speedDialProvider,
+          animationProvider: animationProvider,
+          textController: inlineImageController,
+          isInverse: animationProvider.isEffectActive(InvertLEDEffect()),
+          initialName: suggestedName,
+          isSaveAs: true,
+        ),
+      );
+      if (savedCopy == true && mounted) {
+        Navigator.of(context).pop();
+      }
     } else {
       showDialog(
         context: context,

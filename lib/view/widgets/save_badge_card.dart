@@ -155,19 +155,14 @@ class SaveBadgeCard extends StatelessWidget {
                           Icons.edit,
                           color: colorOnSurface,
                         ),
-                        onPressed: () async {
-                          final navigator = Navigator.of(context);
-                          final confirmed =
-                              await provider.showEditBadgeConfirmation(context);
-                          if (confirmed) {
-                            navigator.push(
-                              MaterialPageRoute(
-                                builder: (context) => HomeScreen(
-                                  savedBadgeFilename: badgeData.key,
-                                ),
+                        onPressed: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (context) => HomeScreen(
+                                savedBadgeFilename: badgeData.key,
                               ),
-                            );
-                          }
+                            ),
+                          );
                         },
                       ),
                       IconButton(
