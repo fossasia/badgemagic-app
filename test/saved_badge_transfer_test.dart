@@ -171,6 +171,42 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('Late success after Cancel keeps the screen', (tester) async {
+    await pumpScreen(tester);
+    await selectFirstTwo(tester);
+    await tester.tap(transferButton);
+    await settle(tester);
+    await tester.tap(find.text('Cancel'));
+    await tester.pump(const Duration(milliseconds: 20));
+    GetIt.instance<BleDialogController>()
+        .update(BleDialogStatus.success, 'ignored');
+    await settle(tester);
+    expect(find.byType(SaveBadgeScreen), findsOneWidget);
+    expect(find.text('Transferred successfully'), findsNothing);
+    await tester.pump(const Duration(seconds: 16));
+    await settle(tester);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Success leaves a dialog on top open', (tester) async {
+    await pumpScreen(tester);
+    await selectFirstTwo(tester);
+    await tester.tap(transferButton);
+    await settle(tester);
+    showDialog<void>(
+        context: tester.element(find.text('Transferring…')),
+        builder: (_) => const SimpleDialog(title: Text('On top')));
+    await settle(tester);
+    GetIt.instance<BleDialogController>()
+        .update(BleDialogStatus.success, 'ignored');
+    await settle(tester);
+    expect(find.text('On top'), findsOneWidget);
+    expect(find.text('Transferring…'), findsNothing);
+    await tester.pump(const Duration(seconds: 16));
+    await settle(tester);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Arrows on a card show the transfer dialog', (tester) async {
     await pumpScreen(tester);
     await tester.tap(find

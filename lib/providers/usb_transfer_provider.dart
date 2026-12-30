@@ -156,6 +156,8 @@ class UsbTransferProvider with ChangeNotifier {
         await Future.delayed(const Duration(milliseconds: 50));
       }
 
+      if (isCancelled?.call() ?? false) return false;
+
       debugPrint("USB HID write completed successfully.");
       return true;
     } catch (e) {
