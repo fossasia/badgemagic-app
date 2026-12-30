@@ -7,6 +7,10 @@ class CommunityBadge {
       RegExp(r'^designs/[A-Za-z0-9_-]+/[A-Za-z0-9_.-]+\.png$');
   static final RegExp _unsafeNamePattern = RegExp(r'[\\/:*?"<>|\x00-\x1F]');
 
+  /// Windows doesn't allow these as file names, even with an extension.
+  static final RegExp _reservedNamePattern =
+      RegExp(r'^(con|prn|aux|nul|com\d|lpt\d)\s*(\.|$)', caseSensitive: false);
+
   final String id;
   final String name;
 
@@ -35,12 +39,15 @@ class CommunityBadge {
     final license = json['license'];
     final speed = json['speed'] ?? Speed.values.length;
 
-    if (id is! String || !_idPattern.hasMatch(id)) {
+    if (id is! String ||
+        !_idPattern.hasMatch(id) ||
+        _reservedNamePattern.hasMatch(id)) {
       throw FormatException('Invalid community badge id: $id');
     }
     if (name is! String ||
         name.trim().isEmpty ||
-        _unsafeNamePattern.hasMatch(name)) {
+        _unsafeNamePattern.hasMatch(name) ||
+        _reservedNamePattern.hasMatch(name.trim())) {
       throw FormatException('Invalid name of community badge $id');
     }
     if (file is! String || !_filePattern.hasMatch(file)) {

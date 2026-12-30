@@ -12,6 +12,7 @@ class CommunityBadgeProvider extends ChangeNotifier {
   final Set<String> _saving = {};
   final Map<String, String> _bitmaps = {};
   Set<String> _savedBitmaps = {};
+  Future<void> _lastFileAccess = Future.value();
   List<CommunityBadge> _badges = [];
   bool _isLoading = false;
   bool _isDisposed = false;
@@ -35,8 +36,10 @@ class CommunityBadgeProvider extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     try {
-      await _loadSavedBitmaps();
+      await _inOrder(_loadSavedBitmaps);
       _badges = await _repository.loadIndex();
+      // Designs can change online, so a refresh loads them again.
+      _frames.clear();
     } catch (e) {
       logger.e('Could not load the community badges: $e');
     } finally {
@@ -81,20 +84,36 @@ class CommunityBadgeProvider extends ChangeNotifier {
     try {
       final data = CommunityBadgeConverter.toBadgeData(
           await framesOf(badge), badge.speed);
-      final isImported = await _fileHelper.importBadgeFromJson({
-        'name': badge.name,
-        'badge': data.toJson(),
+      return await _inOrder(() async {
+        final isImported = await _fileHelper.importBadgeFromJson({
+          'name': badge.name,
+          'badge': data.toJson(),
+        });
+        if (isImported) await _loadSavedBitmaps();
+        return isImported;
       });
-      if (!isImported) return false;
-      await _loadSavedBitmaps();
-      return true;
     } catch (e) {
       logger.e('Could not save the community badge ${badge.id}: $e');
       return false;
     } finally {
       _saving.remove(badge.id);
       _notify();
+      _releaseRepository();
     }
+  }
+
+  /// Runs one action at a time, so two designs with the same name don't get
+  /// the same file, and an older list of saved badges doesn't replace a newer
+  /// one.
+  Future<T> _inOrder<T>(Future<T> Function() action) {
+    final result = _lastFileAccess.then((_) => action());
+    _lastFileAccess = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
+
+  /// Lets designs that are being added finish after the page is closed.
+  void _releaseRepository() {
+    if (_isDisposed && _saving.isEmpty) _repository.dispose();
   }
 
   void _notify() {
@@ -104,7 +123,7 @@ class CommunityBadgeProvider extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
-    _repository.dispose();
+    _releaseRepository();
     super.dispose();
   }
 }

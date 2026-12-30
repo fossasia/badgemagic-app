@@ -28,6 +28,19 @@ class _BadgeFramesPreviewState extends State<BadgeFramesPreview> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _startTimer();
+  }
+
+  @override
+  void didUpdateWidget(BadgeFramesPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.frames != widget.frames) _frame = 0;
+    if (oldWidget.frames != widget.frames || oldWidget.speed != widget.speed) {
+      _startTimer();
+    }
+  }
+
+  void _startTimer() {
     _timer?.cancel();
     if (widget.frames.length < 2 || MediaQuery.disableAnimationsOf(context)) {
       return;
