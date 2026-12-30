@@ -72,9 +72,12 @@ class FileHelper {
 
   Future<void> _addImageDataToCache(
       List<List<dynamic>> imageData, String filename) async {
-    final List<List<int>> intImageData = ClipartImageProcessor.trimEmptyPadding(
-        imageData.map((list) => list.cast<int>()).toList());
-    if (intImageData.isEmpty) return;
+    final List<List<int>> rows =
+        imageData.map((list) => list.cast<int>()).toList();
+    final List<List<int>> trimmed =
+        ClipartImageProcessor.trimEmptyPadding(rows);
+    // A blank clipart keeps its key, so the keys of later cliparts don't shift.
+    final List<List<int>> intImageData = trimmed.isEmpty ? rows : trimmed;
     Uint8List imageBytes =
         await imageUtils.convert2DListToUint8List(intImageData);
     addToCache(imageBytes, filename);

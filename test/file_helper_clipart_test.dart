@@ -66,4 +66,14 @@ void main() {
 
     expect(await cachedImageWidth(), 3);
   });
+
+  test('a blank clipart still takes a key', () async {
+    final blank = List.generate(11, (_) => List.filled(44, 0));
+    File('${tempDir.path}/data_blank_1.json')
+        .writeAsStringSync(jsonEncode(blank));
+
+    await FileHelper().loadImageCacheFromFiles();
+
+    expect(images.imageCache.keys.single, ['data_blank_1.json', 0]);
+  });
 }
