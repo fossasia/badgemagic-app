@@ -246,6 +246,37 @@ void main() {
     provider.dispose();
   });
 
+  test('a download from before a refresh does not change the check mark',
+      () async {
+    final downloads = <Completer<http.Response>>[];
+    final provider = CommunityBadgeProvider(repository:
+        CommunityBadgeRepository(client: MockClient((request) async {
+      if (request.url.path.endsWith('index.json')) {
+        return http.Response(_index([_entry('one')]), 200);
+      }
+      downloads.add(Completer());
+      return downloads.last.future;
+    })));
+    final oldDesign = CommunityBadgeConverter.toBadgeData(
+        CommunityBadgeConverter.decode(_png()), Speed.five);
+    File('${root.path}/documents/Old.json')
+        .writeAsStringSync(jsonEncode(oldDesign.toJson()));
+
+    await provider.load();
+    final badge = provider.badges.single;
+    final oldFrames = provider.framesOf(badge);
+    await provider.load();
+    final newFrames = provider.framesOf(badge);
+    await pumpEventQueue();
+    downloads[1].complete(http.Response.bytes(_png(frames: 3), 200));
+    await newFrames;
+    downloads[0].complete(http.Response.bytes(_png(), 200));
+    await oldFrames;
+
+    expect(provider.isSaved(badge), isFalse);
+    provider.dispose();
+  });
+
   test('closing the page does not cancel a design being added', () async {
     final download = Completer<http.Response>();
     final client = _ClosableClient((request) async =>
@@ -256,12 +287,16 @@ void main() {
         repository: CommunityBadgeRepository(client: client));
     await provider.load();
 
+    var savedBadges = 0;
+    final library = GetIt.instance<InlineImageProvider>();
+    library.addListener(() => savedBadges = library.savedBadgeCache.length);
     final saving = provider.save(provider.badges.single);
     provider.dispose();
     expect(client.isClosed, isFalse);
     download.complete(http.Response.bytes(_png(), 200));
 
     expect(await saving, isTrue);
+    expect(savedBadges, 1);
     expect(client.isClosed, isTrue);
     expect(File('${root.path}/documents/Design one.json').existsSync(), isTrue);
   });

@@ -14,6 +14,7 @@ class CommunityBadgeProvider extends ChangeNotifier {
   Set<String> _savedBitmaps = {};
   Future<void> _lastFileAccess = Future.value();
   List<CommunityBadge> _badges = [];
+  int _refreshCount = 0;
   bool _isLoading = false;
   bool _isDisposed = false;
 
@@ -40,6 +41,7 @@ class CommunityBadgeProvider extends ChangeNotifier {
       _badges = await _repository.loadIndex();
       // Designs can change online, so a refresh loads them again.
       _frames.clear();
+      _refreshCount++;
     } catch (e) {
       logger.e('Could not load the community badges: $e');
     } finally {
@@ -52,7 +54,10 @@ class CommunityBadgeProvider extends ChangeNotifier {
       _frames.putIfAbsent(badge.id, () => _loadFrames(badge));
 
   Future<BadgeFrames> _loadFrames(CommunityBadge badge) async {
+    final refreshCount = _refreshCount;
     final frames = await _repository.loadFrames(badge);
+    // A refresh has replaced this download, so the design may be outdated.
+    if (refreshCount != _refreshCount) return frames;
     final data = CommunityBadgeConverter.toBadgeData(frames, badge.speed);
     _bitmaps[badge.id] = data.messages.single.text.join();
     _notify();
@@ -89,7 +94,11 @@ class CommunityBadgeProvider extends ChangeNotifier {
           'name': badge.name,
           'badge': data.toJson(),
         });
-        if (isImported) await _loadSavedBitmaps();
+        if (isImported) {
+          await _loadSavedBitmaps();
+          // Saved Badges can already be open if this page was closed.
+          _fileHelper.imageCacheProvider.notify();
+        }
         return isImported;
       });
     } catch (e) {
