@@ -235,6 +235,8 @@
   "newName": "New name",
   "rename": "Rename",
   "badgeNameEmpty": "Badge name cannot be empty.",
+  "badgeNameInvalidCharacters": "Badge name cannot contain / or \\.",
+  "couldNotSaveBadge": "Could not save the badge. Please try again.",
   "badgeAlreadyExists": "A badge with that name already exists.",
   "couldNotRenameBadge": "Could not rename the badge. Please try again.",
   "badgeRenamedSuccessfully": "Badge renamed successfully!",
