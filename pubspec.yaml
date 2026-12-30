@@ -64,7 +64,20 @@ dependencies:
   crop_your_image: ^2.0.1
   material_ui: 1.14.0
   http: 1.7.0
+  crypto: ^3.0.8
+  ffi: ^2.2.0
+  llamadart: 0.38.0
   cupertino_ui: 1.1.8
+
+hooks:
+  user_defines:
+    llamadart:
+      llamadart_native_runtimes: [llama_cpp]
+      llamadart_native_backends:
+        platforms:
+          android:
+            backends: [cpu]
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
