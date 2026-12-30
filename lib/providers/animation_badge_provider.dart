@@ -122,7 +122,10 @@ class AnimationBadgeProvider extends ChangeNotifier {
     setAnimationMode(LeftAnimation());
   }
 
-  void calculateDuration(int speed) {
+  int _speedLevel = 1;
+
+  /// Frame interval in microseconds for [speed] (1..8) in the current mode.
+  int _durationFor(int speed) {
     int idx = getAnimationIndex() ?? 0;
     int newSpeed;
     if (idx == 9 ||
@@ -137,6 +140,12 @@ class AnimationBadgeProvider extends ChangeNotifier {
       const int minSpeed = 25000;
       newSpeed = originalBase - ((speed - 1) * (originalBase - minSpeed) ~/ 8);
     }
+    return newSpeed;
+  }
+
+  void calculateDuration(int speed) {
+    _speedLevel = speed;
+    final newSpeed = _durationFor(speed);
     if (newSpeed != _animationSpeed) {
       _animationSpeed = newSpeed;
       _timer?.cancel();
@@ -246,6 +255,10 @@ class AnimationBadgeProvider extends ChangeNotifier {
 
     _animationIndex = 0;
     _currentAnimation = animation ?? LeftAnimation();
+    // The frame interval depends on the mode, so work it out again.
+    if (_currentAnimation is! GifBadgeAnimation) {
+      _animationSpeed = _durationFor(_speedLevel);
+    }
     _timer?.cancel();
     startTimer();
     notifyListeners();
