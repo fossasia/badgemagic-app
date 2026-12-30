@@ -72,8 +72,9 @@ class FileHelper {
 
   Future<void> _addImageDataToCache(
       List<List<dynamic>> imageData, String filename) async {
-    List<List<int>> intImageData =
-        imageData.map((list) => list.cast<int>()).toList();
+    final List<List<int>> intImageData = ClipartImageProcessor.trimEmptyPadding(
+        imageData.map((list) => list.cast<int>()).toList());
+    if (intImageData.isEmpty) return;
     Uint8List imageBytes =
         await imageUtils.convert2DListToUint8List(intImageData);
     addToCache(imageBytes, filename);
@@ -388,6 +389,8 @@ class FileHelper {
         image[i][j] = imageData[i][j] ? 1 : 0;
       }
     }
+
+    image = ClipartImageProcessor.trimEmptyPadding(image);
 
     String safeName = customName.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_');
     String timestamp = DateTime.now().millisecondsSinceEpoch.toString();

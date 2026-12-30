@@ -1,0 +1,69 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:badgemagic/others/file_helper.dart';
+import 'package:badgemagic/providers/inline_image_provider.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+
+class _FakePathProvider extends PathProviderPlatform {
+  final String path;
+  _FakePathProvider(this.path);
+  @override
+  Future<String?> getApplicationDocumentsPath() async => path;
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Directory tempDir;
+  late PathProviderPlatform oldProvider;
+  late InlineImageProvider images;
+
+  // A 3 columns wide drawing in the middle of the 44x11 canvas.
+  final canvas = List.generate(
+      11, (_) => List.generate(44, (column) => column >= 20 && column < 23));
+
+  setUp(() async {
+    tempDir = await Directory.systemTemp.createTemp('badgemagic_clipart_test_');
+    oldProvider = PathProviderPlatform.instance;
+    PathProviderPlatform.instance = _FakePathProvider(tempDir.path);
+    images = InlineImageProvider();
+    GetIt.I.registerSingleton<InlineImageProvider>(images);
+  });
+
+  tearDown(() async {
+    PathProviderPlatform.instance = oldProvider;
+    await GetIt.I.reset();
+    await tempDir.delete(recursive: true);
+  });
+
+  Future<int> cachedImageWidth() async {
+    final codec =
+        await ui.instantiateImageCodec(images.imageCache.values.single!);
+    return (await codec.getNextFrame()).image.width;
+  }
+
+  test('a new named clipart is saved without its empty side columns', () async {
+    await FileHelper().saveImageWithName(canvas, 'bar');
+
+    final file = tempDir.listSync().whereType<File>().single;
+    final rows = jsonDecode(await file.readAsString()) as List;
+    expect(rows, List.filled(11, [1, 1, 1]));
+    expect(await cachedImageWidth(), 3);
+  });
+
+  test('a clipart saved with empty side columns is shown without them',
+      () async {
+    final rows = [
+      for (final row in canvas) [for (final lit in row) lit ? 1 : 0]
+    ];
+    File('${tempDir.path}/data_bar_1.json').writeAsStringSync(jsonEncode(rows));
+
+    await FileHelper().loadImageCacheFromFiles();
+
+    expect(await cachedImageWidth(), 3);
+  });
+}
