@@ -216,5 +216,6 @@
   "writingInProgress": "Scrittura in corso: {progress}%",
   "preparing": "Preparazione...",
   "addFrame": "Aggiungi Fotogramma",
-  "frameHint": "Scrivi il testo per questo fotogramma"
+  "frameHint": "Scrivi il testo per questo fotogramma",
+  "couldNotGenerateAnimationData": "Impossibile generare i dati dell'animazione."
 }
