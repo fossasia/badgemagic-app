@@ -150,6 +150,7 @@ class MyApp extends StatelessWidget {
                 Locale('hi'),
                 Locale('it'),
                 Locale('ru'),
+                Locale('bn'),
               ],
               initialRoute: '/',
               routes: {

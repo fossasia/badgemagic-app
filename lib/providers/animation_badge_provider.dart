@@ -77,6 +77,7 @@ Map<int, BadgeEffect> effectMap = {
 enum EffectType { flash, invert, marquee }
 
 class AnimationBadgeProvider extends ChangeNotifier {
+  bool _disposed = false;
   int _animationIndex = 0;
   int _animationSpeed = aniSpeedStrategy(0);
   Timer? _timer;
@@ -200,8 +201,20 @@ class AnimationBadgeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _releaseConnection(BleDevice? device) async {
+    await stopLiveStreaming();
+    if (device == null || device.deviceId.isEmpty) return;
+    try {
+      await UniversalBle.disconnect(device.deviceId);
+    } catch (e) {
+      logger.w('Could not disconnect the badge after closing the editor: $e');
+    }
+  }
+
   @override
   void dispose() {
+    _disposed = true;
+    unawaited(_releaseConnection(_ngDevice));
     _timer?.cancel();
     _cancelNgConnectionSubscription();
     _ngNotifySubscription?.cancel();
@@ -301,6 +314,11 @@ class AnimationBadgeProvider extends ChangeNotifier {
 
   void setNgConnected(bool connected,
       {DataTransferManager? manager, BleDevice? device}) {
+    if (_disposed) {
+      // The transfer dialog can finish after the editor has closed.
+      if (connected) unawaited(_releaseConnection(device));
+      return;
+    }
     if (!connected) {
       _cancelNgConnectionSubscription();
       _ngNotifySubscription?.cancel();
@@ -372,6 +390,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
       startTimer();
     }
     List<String> hexString = await converters.messageTohex(message, isInverted);
+    if (_disposed) return;
     List<List<bool>> binaryArray = hexStringToBool(hexString.join());
     setNewGrid(binaryArray);
   }
@@ -542,6 +561,11 @@ class AnimationBadgeProvider extends ChangeNotifier {
       await UniversalBle.subscribeNotifications(
           deviceId!, ngServiceUuid, ngNotifyCharUuid);
 
+      if (!_isStreaming || _disposed) {
+        await UniversalBle.unsubscribe(
+            deviceId, ngServiceUuid, ngNotifyCharUuid);
+        return;
+      }
       _ngNotifySubscription =
           UniversalBle.characteristicValueStream(deviceId, ngNotifyCharUuid)
               .listen(
@@ -639,7 +663,7 @@ class AnimationBadgeProvider extends ChangeNotifier {
         logger.e("Error during streaming channel deactivation: $e");
       }
     }
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   Future<List<int>?> generateLegacyPayload({
