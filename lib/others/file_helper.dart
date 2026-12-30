@@ -487,17 +487,24 @@ class FileHelper {
     final extensionUtf8Bytes = utf8.encode('.json').length;
 
     for (int counter = nextNumber;; counter++) {
-      final suffix = ' $counter';
-      final maxRootLen = (maxLength - suffix.length).clamp(0, root.length);
-      final maxRootUtf8Bytes =
-          (maxUtf8Bytes - extensionUtf8Bytes - utf8.encode(suffix).length)
-              .clamp(0, maxUtf8Bytes);
+      final suffixWithSpace = ' $counter';
+      final maxRootLen =
+          (maxLength - suffixWithSpace.length).clamp(0, root.length);
+      final maxRootUtf8Bytes = (maxUtf8Bytes -
+              extensionUtf8Bytes -
+              utf8.encode(suffixWithSpace).length)
+          .clamp(0, maxUtf8Bytes);
       final truncatedRoot = (root.length > maxRootLen ||
               utf8.encode(root).length > maxRootUtf8Bytes)
           ? _truncateToGraphemeBoundary(root, maxRootLen, maxRootUtf8Bytes)
           : root;
-      final candidate = '$truncatedRoot$suffix';
-      if (!existingLower.contains(candidate.toLowerCase())) {
+      final candidate = (truncatedRoot.isEmpty
+              ? '$counter'
+              : '$truncatedRoot$suffixWithSpace')
+          .trim();
+      if (candidate.length <= maxLength &&
+          utf8.encode('$candidate.json').length <= maxUtf8Bytes &&
+          !existingLower.contains(candidate.toLowerCase())) {
         return candidate;
       }
     }

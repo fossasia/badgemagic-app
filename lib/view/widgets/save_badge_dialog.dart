@@ -139,15 +139,18 @@ class _SaveBadgeDialogState extends State<SaveBadgeDialog> {
       return;
     }
 
+    String? sourceBase;
     if (widget.isSaveAs && widget.sourceFilename != null) {
       final trimmedSource = widget.sourceFilename!.trim();
-      final sourceBase = trimmedSource.toLowerCase().endsWith('.json')
+      final candidateBase = trimmedSource.toLowerCase().endsWith('.json')
           ? trimmedSource.substring(0, trimmedSource.length - 5).trim()
           : trimmedSource;
-      if (sourceBase.isNotEmpty &&
-          trimmedBadgeName.toLowerCase() == sourceBase.toLowerCase()) {
-        ToastUtils().showToast(l10n.pleaseEnterNewBadgeName);
-        return;
+      if (candidateBase.isNotEmpty) {
+        if (trimmedBadgeName.toLowerCase() == candidateBase.toLowerCase()) {
+          ToastUtils().showToast(l10n.pleaseEnterNewBadgeName);
+          return;
+        }
+        sourceBase = candidateBase;
       }
     }
 
@@ -157,6 +160,19 @@ class _SaveBadgeDialogState extends State<SaveBadgeDialog> {
       final directory = await getApplicationDocumentsDirectory();
       final filePath = '${directory.path}/$trimmedBadgeName.json';
       final file = File(filePath);
+      caseSensitiveExists = await file.exists();
+
+      if (sourceBase != null) {
+        final sourcePath = '${directory.path}/$sourceBase.json';
+        if (caseSensitiveExists &&
+            await File(sourcePath).exists() &&
+            await FileSystemEntity.identical(filePath, sourcePath)) {
+          if (mounted) {
+            ToastUtils().showToast(l10n.pleaseEnterNewBadgeName);
+          }
+          return;
+        }
+      }
 
       final files = directory.listSync();
       for (final f in files) {
@@ -172,8 +188,6 @@ class _SaveBadgeDialogState extends State<SaveBadgeDialog> {
           }
         }
       }
-
-      caseSensitiveExists = await file.exists();
     } catch (_) {
       if (mounted) {
         ToastUtils().showToast(l10n.couldNotSaveBadge);

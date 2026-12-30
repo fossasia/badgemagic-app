@@ -203,6 +203,12 @@ void main() {
           FileHelper.suggestCopyName('$multiByteName.json', [multiByteName]);
       expect(utf8.encode('$byteLimited.json').length, lessThanOrEqualTo(255));
       expect(byteLimited, '${'é' * 124} 2');
+
+      final hugeGrapheme = 'a${'\u0301' * 124}';
+      expect(
+        FileHelper.suggestCopyName('$hugeGrapheme.json', [hugeGrapheme, '2']),
+        '3',
+      );
     });
 
     test('suggestSaveAsName reads existing files on disk', () async {
