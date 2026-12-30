@@ -6,6 +6,8 @@
   "savedBadges": "Badge Salvati",
   "drawClipart": "Disegna Clipart",
   "transferButton": "Trasferisci",
+  "transferring": "Trasferimento in corso…",
+  "badgeNotFoundRetry": "Badge non trovato. Accendilo, attiva la modalità Bluetooth e riprova.",
   "settings": "Impostazioni",
   "language": "Lingua",
   "selectBadge": "Seleziona Badge",

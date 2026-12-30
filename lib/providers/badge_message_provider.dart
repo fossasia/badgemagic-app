@@ -12,7 +12,6 @@ import 'package:badgemagic/models/messages.dart';
 import 'package:badgemagic/models/mode.dart';
 import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/providers/badge_scan_provider.dart';
-import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:badgemagic/others/custom_transfers/transfers.dart';
@@ -56,8 +55,6 @@ Map<int, Speed> speedMap = {
 };
 
 class BadgeMessageProvider {
-  InlineImageProvider controllerData =
-      GetIt.instance.get<InlineImageProvider>();
   FileHelper fileHelper = FileHelper();
   Converters converters = Converters();
   DataTransferManager? deviceManager;
@@ -146,7 +143,7 @@ class BadgeMessageProvider {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
     final bleDialogController = GetIt.instance<BleDialogController>();
 
-    if (controllerData.getController().text.isEmpty && isSavedBadge == false) {
+    if (!isSavedBadge && (text == null || text.isEmpty)) {
       bool isFireworks = false;
       try {
         int fireworksIndex = 19;

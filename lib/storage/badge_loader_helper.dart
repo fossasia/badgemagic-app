@@ -26,7 +26,8 @@ class BadgeLoaderHelper {
       final file = File(filePath);
       if (await file.exists()) {
         final jsonString = await file.readAsString();
-        savedData = jsonDecode(jsonString) as Map<String, dynamic>;
+        savedData = FileHelper.normalizeBadge(
+            jsonDecode(jsonString) as Map<String, dynamic>);
       } else {
         throw Exception("Badge file not found: $filePath");
       }
