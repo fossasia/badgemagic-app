@@ -173,6 +173,7 @@
   "toggleTorch": "Переключить фонарик",
   "transferButton": "Перенести",
   "transferring": "Передача…",
+  "badgeNotFoundRetry": "Бейдж не найден. Включите его, переведите в режим Bluetooth и повторите попытку.",
   "transferBadge": "Перенести бейдж",
   "transitionTitle": "Переход",
   "triangle": "Треугольник",

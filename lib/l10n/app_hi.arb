@@ -4,6 +4,7 @@
   "checkApacheLicense": "Apache License 2.0 की जानकारी देखें",
   "transferButton": "बैज पर भेजें",
   "transferring": "भेजा जा रहा है…",
+  "badgeNotFoundRetry": "बैज नहीं मिला। उसे चालू करें, ब्लूटूथ मोड में डालें और फिर से कोशिश करें।",
   "settings": "सेटिंग्स",
   "language": "भाषा",
   "selectBadge": "बैज चुनें",

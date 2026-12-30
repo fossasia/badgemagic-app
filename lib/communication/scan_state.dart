@@ -47,6 +47,7 @@ class ScanState extends NormalBleState {
     Timer? timeoutTimer;
 
     bool isCompleted = false;
+    bool timedOut = false;
     try {
       subscription = UniversalBle.scanStream.listen(
         (device) async {
@@ -108,8 +109,10 @@ class ScanState extends NormalBleState {
       timeoutTimer = Timer(const Duration(seconds: 15), () async {
         if (!isCompleted) {
           isCompleted = true;
+          timedOut = true;
           await UniversalBle.stopScan();
-          bleDialogController.update(BleDialogStatus.error, l10n.noBadgesFound);
+          bleDialogController.update(
+              BleDialogStatus.error, l10n.badgeNotFoundRetry);
           nextStateCompleter.completeError(Exception('Device not found.'));
         }
       });
@@ -118,7 +121,7 @@ class ScanState extends NormalBleState {
     } catch (e) {
       timeoutTimer?.cancel();
       logger.e("Exception during scanning: $e");
-      throw Exception("Please check if the device is turned on and retry");
+      throw Exception(timedOut ? l10n.badgeNotFoundRetry : l10n.scanError);
     } finally {
       await subscription?.cancel();
       await UniversalBle.stopScan();
