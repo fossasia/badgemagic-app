@@ -61,8 +61,9 @@ List<int> _groupRank(String assetPath) {
 
 class VectorGridView extends StatefulWidget {
   final ScrollController? controller;
+  final InlineImageProvider editor;
 
-  const VectorGridView({super.key, this.controller});
+  const VectorGridView({super.key, this.controller, required this.editor});
 
   @override
   State<VectorGridView> createState() => _VectorGridViewState();
@@ -79,9 +80,7 @@ class _VectorGridViewState extends State<VectorGridView> {
   void initState() {
     super.initState();
     _scrollController = widget.controller ?? ScrollController();
-    _messageController =
-        Provider.of<InlineImageProvider>(context, listen: false)
-            .getController();
+    _messageController = widget.editor.getController();
     _messageController.addListener(_updateSelectionFromText);
     _updateSelectionFromText();
   }
@@ -203,7 +202,7 @@ class _VectorGridViewState extends State<VectorGridView> {
 
             return GestureDetector(
               onTap: () {
-                inlineImageProvider.insertInlineImage(imageKey);
+                widget.editor.insertInlineImage(imageKey);
               },
               child: Card(
                 shape: RoundedRectangleBorder(

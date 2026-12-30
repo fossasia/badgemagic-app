@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:badgemagic/communication/completed_state.dart';
+import 'package:badgemagic/communication/transfer_cancellation.dart';
 import 'package:badgemagic/communication/ng_command_state.dart';
 import 'package:badgemagic/models/speed.dart';
 import 'package:badgemagic/storage/badge_loader_helper.dart';
@@ -26,13 +27,14 @@ import 'package:badgemagic/providers/saved_badge_provider.dart';
 import 'package:badgemagic/providers/speed_dial_provider.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/theme/app_radius.dart';
-import 'package:badgemagic/view/widgets/vector_view.dart';
+import 'package:badgemagic/view/widgets/badge_clipart_picker.dart';
 import 'package:badgemagic/view/widgets/badge_control_tab_bar.dart';
 import 'package:badgemagic/view/widgets/badge_control_tab_view.dart';
 import 'package:badgemagic/view/widgets/badge_text_input_field.dart';
 import 'package:badgemagic/view/widgets/firmware_update_dialog.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog_controller.dart';
+import 'package:badgemagic/view/widgets/transfer_dialog.dart';
 import 'package:badgemagic/view/widgets/common_scaffold_widget.dart';
 import 'package:badgemagic/view/widgets/save_badge_dialog.dart';
 import 'package:badgemagic/view/widgets/animated_badge.dart';
@@ -49,16 +51,44 @@ import '../providers/firmware_update_ble.dart';
 import '../models/hardware_variant.dart';
 import '../providers/usb_transfer_provider.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends StatelessWidget {
   final String? savedBadgeFilename;
 
   const HomeScreen({super.key, this.savedBadgeFilename});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  Widget build(BuildContext context) {
+    final editor = _BadgeEditor(savedBadgeFilename: savedBadgeFilename);
+    if (savedBadgeFilename == null) return editor;
+
+    // Saved badges have their own draft and preview for the life of this route.
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider(
+          create: (_) => InlineImageProvider.forEditor(
+              context.read<InlineImageProvider>()),
+        ),
+        ChangeNotifierProvider(create: (_) => AnimationBadgeProvider()),
+        ChangeNotifierProvider(
+          create: (ctx) =>
+              SpeedDialProvider(ctx.read<AnimationBadgeProvider>()),
+        ),
+      ],
+      child: editor,
+    );
+  }
 }
 
-class _HomeScreenState extends State<HomeScreen>
+class _BadgeEditor extends StatefulWidget {
+  final String? savedBadgeFilename;
+
+  const _BadgeEditor({this.savedBadgeFilename});
+
+  @override
+  State<_BadgeEditor> createState() => _BadgeEditorState();
+}
+
+class _BadgeEditorState extends State<_BadgeEditor>
     with
         TickerProviderStateMixin,
         AutomaticKeepAliveClientMixin,
@@ -70,23 +100,19 @@ class _HomeScreenState extends State<HomeScreen>
   late final SpeedDialProvider speedDialProvider;
   final BadgeMessageProvider badgeData = BadgeMessageProvider();
   final ImageUtils imageUtils = ImageUtils();
-  final InlineImageProvider inlineImageProvider =
-      GetIt.instance<InlineImageProvider>();
-  final TextEditingController inlineImageController =
-      GetIt.instance.get<InlineImageProvider>().getController();
+  final sharedImages = GetIt.instance<InlineImageProvider>();
+  late final TextEditingController inlineImageController;
 
   final l10n = GetIt.instance.get<LocalizationService>().l10n;
 
   final Converters _converters = Converters();
   final GlobalKey _textFieldKey = GlobalKey();
 
-  bool isPrefixIconClicked = false;
   bool isDialInteracting = false;
   String? _selectedGifPath;
   String previousText = '';
   String _cachedText = '';
   String errorVal = "";
-  late final ScrollController _vectorScrollController;
   final FirmwareUpdateService _updateService = FirmwareUpdateService();
 
   static const _textKey = 'badge_text';
@@ -102,8 +128,8 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void initState() {
     super.initState();
-    _vectorScrollController = ScrollController();
     WidgetsBinding.instance.addObserver(this);
+    inlineImageController = context.read<InlineImageProvider>().getController();
     inlineImageController.addListener(handleTextChange);
     _setPortraitOrientation();
     animationProvider = context.read<AnimationBadgeProvider>();
@@ -111,6 +137,11 @@ class _HomeScreenState extends State<HomeScreen>
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _startImageCaching();
+      if (!mounted) return;
+      if (widget.savedBadgeFilename != null) {
+        await _loadBadgeDataFromDisk(widget.savedBadgeFilename!);
+        return;
+      }
       await loadPreferences();
 
       final usbPrefs = await SharedPreferences.getInstance();
@@ -119,11 +150,7 @@ class _HomeScreenState extends State<HomeScreen>
       }
 
       if (!mounted) return;
-      inlineImageProvider.setContext(context);
-
-      if (widget.savedBadgeFilename != null) {
-        await _loadBadgeDataFromDisk(widget.savedBadgeFilename!);
-      }
+      sharedImages.setContext(context);
 
       inlineImageController.addListener(_debouncedSavePreferences);
       animationProvider.addListener(_debouncedSavePreferences);
@@ -238,8 +265,7 @@ class _HomeScreenState extends State<HomeScreen>
     try {
       final (badgeText, badgeData, savedData) =
           await BadgeLoaderHelper.loadBadgeDataAndText(badgeFilename);
-
-      inlineImageController.text = badgeText;
+      if (!mounted) return;
 
       animationProvider.removeEffect(effectMap[0]);
       animationProvider.removeEffect(effectMap[1]);
@@ -259,6 +285,7 @@ class _HomeScreenState extends State<HomeScreen>
         animationProvider.addEffect(effectMap[0]);
       }
 
+      inlineImageController.text = badgeText;
       int modeValue = BadgeLoaderHelper.parseAnimationMode(message.mode);
       animationProvider.setAnimationMode(animationMap[modeValue]);
 
@@ -273,6 +300,7 @@ class _HomeScreenState extends State<HomeScreen>
           "${l10n.editingBadge}: ${badgeFilename.substring(0, badgeFilename.length - 5)}");
     } catch (e, st) {
       debugPrint("Failed to load badge data: $e\n$st");
+      if (!mounted) return;
       ToastUtils().showToast(l10n.failedToLoadBadgeData);
     }
   }
@@ -285,21 +313,19 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   Future<void> _startImageCaching() async {
-    if (!inlineImageProvider.isCacheInitialized) {
-      await inlineImageProvider.generateImageCache();
-      setState(() {
-        inlineImageProvider.isCacheInitialized = true;
-      });
+    if (!sharedImages.isCacheInitialized) {
+      await sharedImages.generateImageCache();
+      if (mounted) setState(() {});
     }
   }
 
   @override
   void dispose() {
     _debounceTimer?.cancel();
-    _vectorScrollController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     inlineImageController.removeListener(handleTextChange);
     inlineImageController.removeListener(_debouncedSavePreferences);
+    if (widget.savedBadgeFilename != null) inlineImageController.dispose();
     animationProvider.removeListener(_debouncedSavePreferences);
     speedDialProvider.removeListener(_debouncedSavePreferences);
     _tabController.dispose();
@@ -393,11 +419,10 @@ class _HomeScreenState extends State<HomeScreen>
                   final textField = BadgeTextInputField(
                     key: _textFieldKey,
                     controller: inlineImageController,
-                    onPrefixToggle: () {
-                      setState(() {
-                        isPrefixIconClicked = !isPrefixIconClicked;
-                      });
-                    },
+                    onPrefixTap: () => showBadgeClipartPicker(
+                      context,
+                      anchorKey: _textFieldKey,
+                    ),
                     onFontChanged: () {
                       animationProvider.badgeAnimation(
                         inlineImageController.text,
@@ -405,34 +430,6 @@ class _HomeScreenState extends State<HomeScreen>
                         animationProvider.isEffectActive(InvertLEDEffect()),
                       );
                     },
-                  );
-                  final clipartPicker = AnimatedSize(
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeInOut,
-                    child: Visibility(
-                      visible: isPrefixIconClicked,
-                      child: Container(
-                        height: isPrefixIconClicked ? 225.h : 0,
-                        decoration: BoxDecoration(
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.medium.r),
-                          color: colorSurfaceMuted,
-                        ),
-                        margin: EdgeInsets.symmetric(
-                            horizontal: 15.w, vertical: 8.h),
-                        padding: EdgeInsets.symmetric(
-                            vertical: 10.h, horizontal: 10.w),
-                        child: Scrollbar(
-                          controller: _vectorScrollController,
-                          thumbVisibility: true,
-                          trackVisibility: true,
-                          thickness: 4.0,
-                          radius: const Radius.circular(AppRadius.medium),
-                          child: VectorGridView(
-                              controller: _vectorScrollController),
-                        ),
-                      ),
-                    ),
                   );
                   final tabBar = BadgeControlTabBar(
                     controller: _tabController,
@@ -782,7 +779,6 @@ class _HomeScreenState extends State<HomeScreen>
                       children: [
                         badgePreview,
                         textField,
-                        clipartPicker,
                         tabBar,
                         Expanded(child: dialTabView),
                         buttonBar,
@@ -802,7 +798,6 @@ class _HomeScreenState extends State<HomeScreen>
                             children: [
                               badgePreview,
                               textField,
-                              clipartPicker,
                               tabBar,
                               SizedBox(
                                 height: (ScreenUtil().screenHeight * 0.33)
@@ -851,11 +846,7 @@ class _HomeScreenState extends State<HomeScreen>
 
       ToastUtils().showToast(l10n.badgeUpdatedSuccessfully);
       if (!mounted) return;
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        '/savedBadge',
-        (route) => false,
-      );
+      Navigator.of(context).pop();
     } else {
       showDialog(
         context: context,
@@ -873,40 +864,9 @@ class _HomeScreenState extends State<HomeScreen>
 
   Future<CompletedState?> _showBleTransferDialog(
       BuildContext context, InlineImageProvider inlineImageProvider) async {
-    final bleDialogController = GetIt.instance<BleDialogController>();
-    final l10n = GetIt.instance.get<LocalizationService>().l10n;
-    bleDialogController.update(
-        BleDialogStatus.searching, l10n.searchingDeviceBLE);
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) {
-        return ValueListenableBuilder<BleDialogStatus>(
-          valueListenable: bleDialogController.status,
-          builder: (context, status, _) {
-            return ValueListenableBuilder<double>(
-              valueListenable: bleDialogController.progress,
-              builder: (context, progress, _) {
-                return ValueListenableBuilder<String>(
-                  valueListenable: bleDialogController.message,
-                  builder: (context, message, _) {
-                    return BleProgressDialog(
-                      status: status,
-                      progress: progress,
-                      message: message,
-                    );
-                  },
-                );
-              },
-            );
-          },
-        );
-      },
-    );
-
-    try {
-      return await animationProvider.handleAnimationTransfer(
+    return runWithTransferDialog(
+      context,
+      () => animationProvider.handleAnimationTransfer(
         badgeData: badgeData,
         inlineImageProvider: inlineImageProvider,
         speedDialProvider: speedDialProvider,
@@ -914,23 +874,26 @@ class _HomeScreenState extends State<HomeScreen>
         marquee: animationProvider.isEffectActive(MarqueeEffect()),
         invert: animationProvider.isEffectActive(InvertLEDEffect()),
         context: context,
-      );
-    } catch (error) {
-      bleDialogController.update(
-        BleDialogStatus.error,
-        l10n.unknownError,
-      );
-      await Future.delayed(const Duration(milliseconds: 2000));
-      if (context.mounted) {
-        Navigator.of(context).pop();
-      }
-    }
-    return null;
+      ),
+    );
   }
 
-  Future<void> _sendViaUsb(UsbTransferProvider usbProvider) async {
+  Future<void> _sendViaUsb(
+      BuildContext context, UsbTransferProvider usbProvider) {
+    return runWithTransferDialog<void>(
+        context, () => _transferViaUsb(usbProvider));
+  }
+
+  Future<void> _transferViaUsb(UsbTransferProvider usbProvider) async {
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
+    final dialogController = GetIt.instance<BleDialogController>();
+    final cancellation = TransferCancellation.startNew();
     final int aniIndex = animationProvider.getAnimationIndex() ?? 0;
+
+    void fail(String message) {
+      if (cancellation.isCancelled) return;
+      dialogController.update(BleDialogStatus.error, message);
+    }
 
     List<int>? generatedData;
     if (animationProvider.isGifActive || aniIndex >= 9) {
@@ -939,7 +902,7 @@ class _HomeScreenState extends State<HomeScreen>
         speedDialProvider.getOuterValue(),
       );
       if (generatedData == null || generatedData.isEmpty) {
-        ToastUtils().showErrorToast(l10n.couldNotGenerateAnimationData);
+        fail(l10n.couldNotGenerateAnimationData);
         return;
       }
     } else {
@@ -952,16 +915,16 @@ class _HomeScreenState extends State<HomeScreen>
         badgeData: badgeData,
       );
       if (generatedData == null || generatedData.isEmpty) {
-        ToastUtils().showErrorToast(l10n.pleaseEnterMessage);
+        fail(l10n.pleaseEnterMessage);
         return;
       }
     }
 
     try {
-      ToastUtils().showToast(l10n.searchingUsbBadge);
       bool connected = false;
       const int maxAttempts = 40;
       for (int attempt = 0; attempt < maxAttempts; attempt++) {
+        if (cancellation.isCancelled) return;
         connected = await usbProvider.connectHid(silent: true);
         if (connected) break;
         if (attempt < maxAttempts - 1) {
@@ -970,23 +933,35 @@ class _HomeScreenState extends State<HomeScreen>
       }
 
       if (!connected) {
-        ToastUtils().showErrorToast(l10n.noUsbBadgeFound);
+        fail(l10n.noUsbBadgeFound);
         return;
       }
 
-      final success = await usbProvider.writeBytes(generatedData, silent: true);
+      final success = await usbProvider.writeBytes(
+        generatedData,
+        silent: true,
+        isCancelled: () => cancellation.isCancelled,
+        onProgress: (progress) => dialogController.update(
+          BleDialogStatus.transferring,
+          l10n.transferring,
+          newProgress: progress,
+        ),
+      );
+      if (cancellation.isCancelled) return;
       if (success) {
-        ToastUtils().showToast(l10n.usbTransferSuccess);
+        dialogController.update(
+            BleDialogStatus.success, l10n.transferSucceeded);
       } else {
-        ToastUtils().showErrorToast(l10n.usbTransferFailed);
+        fail(l10n.usbTransferFailed);
       }
     } catch (e) {
       debugPrint("Error USB: $e");
-      ToastUtils().showErrorToast(l10n.usbTransferError);
+      fail(l10n.usbTransferError);
     }
   }
 
   void _showTransferBottomSheet(BuildContext context) {
+    final inlineImageProvider = context.read<InlineImageProvider>();
     FocusManager.instance.primaryFocus?.unfocus();
     showModalBottomSheet(
       context: context,
@@ -1029,7 +1004,7 @@ class _HomeScreenState extends State<HomeScreen>
                   ),
                   SizedBox(height: 20.h),
                   Consumer<UsbTransferProvider>(
-                    builder: (context, usbProvider, _) {
+                    builder: (_, usbProvider, child) {
                       Widget option({
                         required String label,
                         required IconData icon,
@@ -1092,7 +1067,7 @@ class _HomeScreenState extends State<HomeScreen>
                               color: colorAccent,
                               onTap: () async {
                                 Navigator.pop(bottomSheetContext);
-                                await _sendViaUsb(usbProvider);
+                                await _sendViaUsb(this.context, usbProvider);
                               },
                             ),
                         ],
