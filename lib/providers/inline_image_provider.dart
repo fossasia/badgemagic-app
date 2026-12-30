@@ -1,5 +1,3 @@
-import 'dart:convert';
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:badgemagic/others/byte_array_utils.dart';
@@ -7,27 +5,19 @@ import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/others/image_utils.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
 
 class InlineImageProvider extends ChangeNotifier {
+  InlineImageProvider();
+
+  // Share the library but keep cursor, controller and frame selection local.
+  InlineImageProvider.forEditor(InlineImageProvider library) {
+    vectors = library.vectors;
+    imageCache = library.imageCache;
+    clipartsCache = library.clipartsCache;
+  }
+
   Future<void> reloadSavedBadgeCache() async {
-    final directory = await getApplicationDocumentsDirectory();
-    final files = directory.listSync();
-    final badgeFiles = files
-        .whereType<File>()
-        .where((file) =>
-            file.path.endsWith('.json') &&
-            !file.path.endsWith('badge_original_texts.json'))
-        .toList();
-    List<MapEntry<String, Map<String, dynamic>>> badgeList = [];
-    for (final file in badgeFiles) {
-      final contents = await file.readAsString();
-      try {
-        final data = json.decode(contents) as Map<String, dynamic>;
-        badgeList.add(MapEntry(file.uri.pathSegments.last, data));
-      } catch (_) {}
-    }
-    savedBadgeCache = badgeList;
+    savedBadgeCache = await FileHelper.readBadgeFiles();
     notifyListeners();
   }
 
@@ -113,7 +103,11 @@ class InlineImageProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> generateImageCache() async {
+  Future<void>? _loading;
+  Future<void> generateImageCache() =>
+      _loading ??= _generateImageCache().whenComplete(() => _loading = null);
+
+  Future<void> _generateImageCache() async {
     imageCache.clear();
     FileHelper fileHelper = FileHelper();
     await initVectors();
@@ -125,6 +119,7 @@ class InlineImageProvider extends ChangeNotifier {
       imageCache[x] = unit8List;
     }
     await fileHelper.loadImageCacheFromFiles();
+    isCacheInitialized = true;
     notifyListeners();
   }
 

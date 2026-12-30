@@ -1,308 +1,177 @@
+import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/badge_slot_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/saved_badge_provider.dart';
+import 'package:badgemagic/view/widgets/rename_badge_dialog.dart';
 import 'package:badgemagic/view/widgets/save_badge_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
 import 'package:provider/provider.dart';
+
+MapEntry<String, Map<String, dynamic>> _createBadgeData(String filename) {
+  return MapEntry<String, Map<String, dynamic>>(
+    filename,
+    {
+      'messages': [
+        {
+          'text': ['00'],
+          'flash': false,
+          'marquee': false,
+          'mode': '0x00',
+          'speed': '0x00',
+          'invert': false,
+        }
+      ],
+    },
+  );
+}
 
 void main() {
   group('SaveBadgeCard Accessibility Tests', () {
-    testWidgets('Badge name box has semantic label for screen readers',
-        (WidgetTester tester) async {
-      tester.ensureSemantics();
+    late InlineImageProvider inlineImageProvider;
 
-      final testBadgeData = MapEntry<String, Map<String, dynamic>>(
-        'Test Badge.json',
-        {
-          'messages': [
-            {
-              'text': 'Hello World',
-              'flash': false,
-              'marquee': false,
-              'mode': 'left',
-              'speed': 1,
-              'invert': false,
-            }
-          ],
-        },
-      );
-
-      await tester.pumpWidget(
-        ScreenUtilInit(
-          designSize: const Size(360, 690),
-          builder: (context, child) => MultiProvider(
-            providers: [
-              ChangeNotifierProvider(create: (_) => SavedBadgeProvider()),
-              ChangeNotifierProvider(create: (_) => BadgeSlotProvider()),
-              ChangeNotifierProvider(create: (_) => InlineImageProvider()),
-              ChangeNotifierProvider(create: (_) => AnimationBadgeProvider()),
-            ],
-            child: MaterialApp(
-              home: Scaffold(
-                body: SaveBadgeCard(
-                  badgeData: testBadgeData,
-                  refreshBadgesCallback: (_) async {},
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-
-      await tester.pumpAndSettle();
-
-      // Verify semantic label exists for accessibility
-      final semanticsFinder = find.bySemanticsLabel('Rename badge');
-      expect(semanticsFinder, findsOneWidget);
+    setUp(() async {
+      inlineImageProvider = InlineImageProvider();
+      GetIt.instance.registerSingleton<InlineImageProvider>(inlineImageProvider);
+      final localizationService = LocalizationService();
+      await localizationService.init(const Locale('en'));
+      GetIt.instance.registerSingleton<LocalizationService>(localizationService);
     });
 
-    testWidgets('Rename icon has tooltip', (WidgetTester tester) async {
-      final testBadgeData = MapEntry<String, Map<String, dynamic>>(
-        'Test Badge.json',
-        {
-          'messages': [
-            {
-              'text': 'Hello World',
-              'flash': false,
-              'marquee': false,
-              'mode': 'left',
-              'speed': 1,
-              'invert': false,
-            }
-          ],
-        },
-      );
+    tearDown(() async {
+      await GetIt.instance.reset();
+    });
 
-      await tester.pumpWidget(
-        ScreenUtilInit(
-          designSize: const Size(360, 690),
-          builder: (context, child) => MultiProvider(
-            providers: [
-              ChangeNotifierProvider(create: (_) => SavedBadgeProvider()),
-              ChangeNotifierProvider(create: (_) => BadgeSlotProvider()),
-              ChangeNotifierProvider(create: (_) => InlineImageProvider()),
-              ChangeNotifierProvider(create: (_) => AnimationBadgeProvider()),
-            ],
-            child: MaterialApp(
-              home: Scaffold(
-                body: SaveBadgeCard(
-                  badgeData: testBadgeData,
-                  refreshBadgesCallback: (_) async {},
-                ),
+    Widget buildTestWidget(
+      MapEntry<String, Map<String, dynamic>> badgeData, {
+      VoidCallback? onLongPress,
+    }) {
+      return ScreenUtilInit(
+        designSize: const Size(360, 690),
+        builder: (context, child) => MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => SavedBadgeProvider()),
+            ChangeNotifierProvider(create: (_) => BadgeSlotProvider()),
+            ChangeNotifierProvider.value(value: inlineImageProvider),
+            ChangeNotifierProvider(create: (_) => AnimationBadgeProvider()),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: SaveBadgeCard(
+                badgeData: badgeData,
+                onLongPress: onLongPress,
+                refreshBadgesCallback: (_) async {},
               ),
             ),
           ),
         ),
       );
+    }
 
+    testWidgets('Badge name box has semantic label for screen readers',
+        (WidgetTester tester) async {
+      final handle = tester.ensureSemantics();
+      try {
+        final testBadgeData = _createBadgeData('Test Badge.json');
+        await tester.pumpWidget(buildTestWidget(testBadgeData));
+        await tester.pumpAndSettle();
+
+        final semanticsFinder =
+            find.bySemanticsLabel('Rename badge: Test Badge');
+        expect(semanticsFinder, findsOneWidget);
+      } finally {
+        handle.dispose();
+      }
+    });
+
+    testWidgets('Rename icon has tooltip and does not block tap or long press',
+        (WidgetTester tester) async {
+      bool longPressed = false;
+      final testBadgeData = _createBadgeData('Test Badge.json');
+
+      await tester.pumpWidget(
+        buildTestWidget(
+          testBadgeData,
+          onLongPress: () => longPressed = true,
+        ),
+      );
       await tester.pumpAndSettle();
 
-      // Find the tooltip widget
-      final tooltipFinder = find.byType(Tooltip);
-      expect(tooltipFinder, findsWidgets);
+      final iconFinder = find.byIcon(Icons.drive_file_rename_outline);
+      expect(iconFinder, findsOneWidget);
 
-      // Long press to show tooltip
-      await tester.longPress(tooltipFinder.first);
-      await tester.pump(const Duration(milliseconds: 500));
+      final renameTooltipFinder = find.ancestor(
+        of: iconFinder,
+        matching: find.byType(Tooltip),
+      );
+      expect(renameTooltipFinder, findsOneWidget);
+      final renameTooltip = tester.widget<Tooltip>(renameTooltipFinder);
+      expect(renameTooltip.message, equals('Rename badge'));
+      expect(renameTooltip.triggerMode, equals(TooltipTriggerMode.manual));
 
-      // Verify tooltip message
-      expect(find.text('Rename badge'), findsOneWidget);
+      // Long press on the rename icon reaches the card's selection callback
+      await tester.longPress(iconFinder);
+      await tester.pumpAndSettle();
+      expect(longPressed, isTrue);
+
+      // Tapping the rename icon opens RenameBadgeDialog
+      await tester.tap(iconFinder);
+      await tester.pumpAndSettle();
+      expect(find.byType(RenameBadgeDialog), findsOneWidget);
     });
 
     testWidgets('Badge name displays correctly without .json extension',
         (WidgetTester tester) async {
-      final testBadgeData = MapEntry<String, Map<String, dynamic>>(
-        'My Test Badge.json',
-        {
-          'messages': [
-            {
-              'text': 'Hello World',
-              'flash': false,
-              'marquee': false,
-              'mode': 'left',
-              'speed': 1,
-              'invert': false,
-            }
-          ],
-        },
-      );
-
-      await tester.pumpWidget(
-        ScreenUtilInit(
-          designSize: const Size(360, 690),
-          builder: (context, child) => MultiProvider(
-            providers: [
-              ChangeNotifierProvider(create: (_) => SavedBadgeProvider()),
-              ChangeNotifierProvider(create: (_) => BadgeSlotProvider()),
-              ChangeNotifierProvider(create: (_) => InlineImageProvider()),
-              ChangeNotifierProvider(create: (_) => AnimationBadgeProvider()),
-            ],
-            child: MaterialApp(
-              home: Scaffold(
-                body: SaveBadgeCard(
-                  badgeData: testBadgeData,
-                  refreshBadgesCallback: (_) async {},
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-
+      final testBadgeData = _createBadgeData('My Test Badge.json');
+      await tester.pumpWidget(buildTestWidget(testBadgeData));
       await tester.pumpAndSettle();
 
-      // Verify name is displayed without .json
       expect(find.text('My Test Badge'), findsOneWidget);
       expect(find.textContaining('.json'), findsNothing);
     });
 
     testWidgets('Badge name with .json substring displays correctly',
         (WidgetTester tester) async {
-      final testBadgeData = MapEntry<String, Map<String, dynamic>>(
-        'my.json.file.json',
-        {
-          'messages': [
-            {
-              'text': 'Hello World',
-              'flash': false,
-              'marquee': false,
-              'mode': 'left',
-              'speed': 1,
-              'invert': false,
-            }
-          ],
-        },
-      );
-
-      await tester.pumpWidget(
-        ScreenUtilInit(
-          designSize: const Size(360, 690),
-          builder: (context, child) => MultiProvider(
-            providers: [
-              ChangeNotifierProvider(create: (_) => SavedBadgeProvider()),
-              ChangeNotifierProvider(create: (_) => BadgeSlotProvider()),
-              ChangeNotifierProvider(create: (_) => InlineImageProvider()),
-              ChangeNotifierProvider(create: (_) => AnimationBadgeProvider()),
-            ],
-            child: MaterialApp(
-              home: Scaffold(
-                body: SaveBadgeCard(
-                  badgeData: testBadgeData,
-                  refreshBadgesCallback: (_) async {},
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-
+      final testBadgeData = _createBadgeData('my.json.file.json');
+      await tester.pumpWidget(buildTestWidget(testBadgeData));
       await tester.pumpAndSettle();
 
-      // Verify only the trailing .json is removed
       expect(find.text('my.json.file'), findsOneWidget);
     });
 
-    testWidgets('Long badge name truncates to 2 lines',
+    testWidgets('Long badge name truncates to 2 lines with full-name tooltip',
         (WidgetTester tester) async {
-      final testBadgeData = MapEntry<String, Map<String, dynamic>>(
-        'This is a very long badge name that should wrap to multiple lines and then truncate.json',
-        {
-          'messages': [
-            {
-              'text': 'Hello World',
-              'flash': false,
-              'marquee': false,
-              'mode': 'left',
-              'speed': 1,
-              'invert': false,
-            }
-          ],
-        },
-      );
-
-      await tester.pumpWidget(
-        ScreenUtilInit(
-          designSize: const Size(360, 690),
-          builder: (context, child) => MultiProvider(
-            providers: [
-              ChangeNotifierProvider(create: (_) => SavedBadgeProvider()),
-              ChangeNotifierProvider(create: (_) => BadgeSlotProvider()),
-              ChangeNotifierProvider(create: (_) => InlineImageProvider()),
-              ChangeNotifierProvider(create: (_) => AnimationBadgeProvider()),
-            ],
-            child: MaterialApp(
-              home: Scaffold(
-                body: SaveBadgeCard(
-                  badgeData: testBadgeData,
-                  refreshBadgesCallback: (_) async {},
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-
+      const displayName =
+          'This is a very long badge name that should wrap to multiple lines and then truncate';
+      final testBadgeData = _createBadgeData('$displayName.json');
+      await tester.pumpWidget(buildTestWidget(testBadgeData));
       await tester.pumpAndSettle();
 
-      // Find the Text widget displaying the badge name
-      final textFinder = find.descendant(
-        of: find.byType(InkWell),
-        matching: find.byType(Text),
-      );
-
-      // Verify Text widget exists and has maxLines: 2
-      expect(textFinder, findsWidgets);
-      final textWidget = tester.widget<Text>(textFinder.first);
+      final textFinder = find.text(displayName);
+      expect(textFinder, findsOneWidget);
+      final textWidget = tester.widget<Text>(textFinder);
       expect(textWidget.maxLines, equals(2));
       expect(textWidget.overflow, equals(TextOverflow.ellipsis));
+
+      final nameTooltipFinder = find.ancestor(
+        of: textFinder,
+        matching: find.byType(Tooltip),
+      );
+      expect(nameTooltipFinder, findsOneWidget);
+      final nameTooltip = tester.widget<Tooltip>(nameTooltipFinder);
+      expect(nameTooltip.message, equals(displayName));
+      expect(nameTooltip.triggerMode, equals(TooltipTriggerMode.manual));
     });
 
     testWidgets('Badge name without .json extension displays fully',
         (WidgetTester tester) async {
-      final testBadgeData = MapEntry<String, Map<String, dynamic>>(
-        'My Custom Badge Name',
-        {
-          'messages': [
-            {
-              'text': 'Hello World',
-              'flash': false,
-              'marquee': false,
-              'mode': 'left',
-              'speed': 1,
-              'invert': false,
-            }
-          ],
-        },
-      );
-
-      await tester.pumpWidget(
-        ScreenUtilInit(
-          designSize: const Size(360, 690),
-          builder: (context, child) => MultiProvider(
-            providers: [
-              ChangeNotifierProvider(create: (_) => SavedBadgeProvider()),
-              ChangeNotifierProvider(create: (_) => BadgeSlotProvider()),
-              ChangeNotifierProvider(create: (_) => InlineImageProvider()),
-              ChangeNotifierProvider(create: (_) => AnimationBadgeProvider()),
-            ],
-            child: MaterialApp(
-              home: Scaffold(
-                body: SaveBadgeCard(
-                  badgeData: testBadgeData,
-                  refreshBadgesCallback: (_) async {},
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-
+      final testBadgeData = _createBadgeData('My Custom Badge Name');
+      await tester.pumpWidget(buildTestWidget(testBadgeData));
       await tester.pumpAndSettle();
 
-      // Verify full name is displayed (no truncation since no .json)
       expect(find.text('My Custom Badge Name'), findsOneWidget);
     });
   });

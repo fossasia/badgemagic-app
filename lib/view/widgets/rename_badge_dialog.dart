@@ -56,6 +56,10 @@ class _RenameBadgeDialogState extends State<RenameBadgeDialog> {
       setState(() => _errorText = l10n.badgeNameEmpty);
       return;
     }
+    if (FileHelper.hasPathSeparator(newName)) {
+      setState(() => _errorText = l10n.badgeNameInvalidCharacters);
+      return;
+    }
 
     final currentName = widget.currentFilename.endsWith('.json')
         ? widget.currentFilename.substring(0, widget.currentFilename.length - 5)

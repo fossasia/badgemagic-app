@@ -123,7 +123,8 @@ class SavedBadgeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void saveBadgeData(String filename, String message, bool isFlash,
+  /// Saves the badge and returns whether it was written.
+  Future<bool> saveBadgeData(String filename, String message, bool isFlash,
       bool isMarquee, bool isInvert, int? speed, int animation) async {
     Data data = await getBadgeData(
       message,
@@ -134,11 +135,14 @@ class SavedBadgeProvider extends ChangeNotifier {
       modeValueMap[animation]!,
     );
 
-    fileHelper.saveBadgeData(data, filename, isInvert);
+    if (!await fileHelper.saveBadgeData(data, filename, isInvert)) {
+      return false;
+    }
 
     await BadgeTextStorage.saveOriginalText('$filename.json', message);
 
     logger.d('Saved badge with original text: $message');
+    return true;
   }
 
   Future<void> updateBadgeData(String filename, String message, bool isFlash,
@@ -184,6 +188,7 @@ class SavedBadgeProvider extends ChangeNotifier {
         }
 
         await BadgeTextStorage.saveOriginalText('$cleanFilename.json', message);
+        fileHelper.imageCacheProvider.notify();
 
         logger.i('Successfully updated badge: $cleanFilename');
       } else {

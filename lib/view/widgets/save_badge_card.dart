@@ -13,6 +13,7 @@ import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/theme/app_radius.dart';
 import 'package:badgemagic/view/home_screen.dart';
 import 'package:badgemagic/view/widgets/badge_delete_dialog.dart';
+import 'package:badgemagic/view/widgets/transfer_dialog.dart';
 import 'package:badgemagic/view/widgets/qr_share_dialog.dart';
 import 'package:badgemagic/view/widgets/rename_badge_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -43,7 +44,12 @@ class SaveBadgeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    BadgeMessageProvider badge = BadgeMessageProvider();
+    final BadgeMessageProvider badge = BadgeMessageProvider();
+    final String displayName = badgeData.key.endsWith('.json')
+        ? badgeData.key.substring(0, badgeData.key.length - 5)
+        : badgeData.key;
+    final String renameLabel =
+        AppLocalizations.of(context)?.renameBadge ?? 'Rename badge';
     return InkWell(
       onLongPress: onLongPress,
       onTap: onTap,
@@ -69,17 +75,22 @@ class SaveBadgeCard extends StatelessWidget {
           children: [
             // Badge name row (full width)
             Semantics(
-              label:
-                  '${AppLocalizations.of(context)?.renameBadge ?? 'Rename badge'}: ${badgeData.key.endsWith('.json') ? badgeData.key.substring(0, badgeData.key.length - 5) : badgeData.key}',
+              label: '$renameLabel: $displayName',
               button: true,
               child: InkWell(
                 onTap: () {
+                  final slotProvider =
+                      Provider.of<BadgeSlotProvider>(context, listen: false);
                   showDialog<void>(
                     context: context,
                     builder: (_) => RenameBadgeDialog(
                       currentFilename: badgeData.key,
                       badgeData: badgeData,
-                      refreshBadgesCallback: refreshBadgesCallback,
+                      refreshBadgesCallback: (renamedBadge) {
+                        slotProvider.renameSelection(
+                            badgeData.key, renamedBadge.key);
+                        return refreshBadgesCallback(renamedBadge);
+                      },
                     ),
                   );
                 },
@@ -98,27 +109,28 @@ class SaveBadgeCard extends StatelessWidget {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          badgeData.key.endsWith('.json')
-                              ? badgeData.key.substring(
-                                  0, badgeData.key.length - 5)
-                              : badgeData.key,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
-                              ?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                        child: Tooltip(
+                          message: displayName,
+                          triggerMode: TooltipTriggerMode.manual,
+                          excludeFromSemantics: true,
+                          child: Text(
+                            displayName,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
                       SizedBox(width: 4.w),
                       Tooltip(
-                        message:
-                            AppLocalizations.of(context)?.renameBadge ??
-                                'Rename badge',
-                        triggerMode: TooltipTriggerMode.tap,
+                        message: renameLabel,
+                        triggerMode: TooltipTriggerMode.manual,
+                        excludeFromSemantics: true,
                         child: Icon(
                           Icons.drive_file_rename_outline,
                           size: 18,
@@ -179,8 +191,11 @@ class SaveBadgeCard extends StatelessWidget {
                           color: colorOnSurface,
                         ),
                         onPressed: () {
-                          badge.checkAndTransfer(null, null, null, null, null,
-                              null, badgeData.value, true, context);
+                          runWithTransferDialog(
+                            context,
+                            () => badge.checkAndTransfer(null, null, null, null,
+                                null, null, badgeData.value, true, context),
+                          );
                         },
                       ),
                       IconButton(
