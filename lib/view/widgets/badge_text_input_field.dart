@@ -175,6 +175,8 @@ class BadgeTextInputField extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppRadius.medium.r),
         elevation: 4,
         child: ExtendedTextField(
+          smartQuotesType: SmartQuotesType.disabled,
+          smartDashesType: SmartDashesType.disabled,
           inputFormatters: [
             TextInputFormatter.withFunction((oldValue, newValue) {
               if (_emojiRegex.hasMatch(newValue.text)) {

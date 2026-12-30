@@ -76,7 +76,9 @@ class ConnectState extends RetryBleState {
       );
       return await writeState.process();
     } catch (e) {
-      bleDialogController.update(BleDialogStatus.error, l10n.connexionFailed);
+      // Not an error yet: the last failed attempt ends in a CompletedState.
+      bleDialogController.update(
+          BleDialogStatus.connecting, l10n.connexionFailed);
       rethrow;
     }
   }

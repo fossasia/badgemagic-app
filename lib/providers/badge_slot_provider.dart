@@ -20,6 +20,18 @@ class BadgeSlotProvider with ChangeNotifier {
     }
   }
 
+  /// Keeps a renamed badge selected, in the same position.
+  void renameSelection(String oldKey, String newKey) {
+    if (!_selectedBadges.contains(oldKey)) return;
+    final renamed = [
+      for (final key in _selectedBadges) key == oldKey ? newKey : key
+    ];
+    _selectedBadges
+      ..clear()
+      ..addAll(renamed);
+    notifyListeners();
+  }
+
   void clearSelections() {
     _selectedBadges.clear();
     notifyListeners();

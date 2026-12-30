@@ -188,6 +188,7 @@ class SavedBadgeProvider extends ChangeNotifier {
         }
 
         await BadgeTextStorage.saveOriginalText('$cleanFilename.json', message);
+        fileHelper.imageCacheProvider.notify();
 
         logger.i('Successfully updated badge: $cleanFilename');
       } else {
