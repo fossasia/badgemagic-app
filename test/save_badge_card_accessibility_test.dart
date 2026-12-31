@@ -5,10 +5,10 @@ import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/saved_badge_provider.dart';
 import 'package:badgemagic/view/widgets/rename_badge_dialog.dart';
 import 'package:badgemagic/view/widgets/save_badge_card.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 MapEntry<String, Map<String, dynamic>> _createBadgeData(String filename) {
@@ -35,10 +35,12 @@ void main() {
 
     setUp(() async {
       inlineImageProvider = InlineImageProvider();
-      GetIt.instance.registerSingleton<InlineImageProvider>(inlineImageProvider);
+      GetIt.instance
+          .registerSingleton<InlineImageProvider>(inlineImageProvider);
       final localizationService = LocalizationService();
       await localizationService.init(const Locale('en'));
-      GetIt.instance.registerSingleton<LocalizationService>(localizationService);
+      GetIt.instance
+          .registerSingleton<LocalizationService>(localizationService);
     });
 
     tearDown(() async {
@@ -82,6 +84,14 @@ void main() {
         final semanticsFinder =
             find.bySemanticsLabel('Rename badge: Test Badge');
         expect(semanticsFinder, findsOneWidget);
+        expect(
+          tester.getSemantics(semanticsFinder),
+          isSemantics(
+            label: 'Rename badge: Test Badge',
+            isButton: true,
+            hasTapAction: true,
+          ),
+        );
       } finally {
         handle.dispose();
       }

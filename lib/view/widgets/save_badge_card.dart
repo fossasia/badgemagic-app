@@ -75,6 +75,7 @@ class SaveBadgeCard extends StatelessWidget {
           children: [
             // Badge name row (full width)
             Semantics(
+              container: true,
               label: '$renameLabel: $displayName',
               button: true,
               child: InkWell(
@@ -113,16 +114,19 @@ class SaveBadgeCard extends StatelessWidget {
                           message: displayName,
                           triggerMode: TooltipTriggerMode.manual,
                           excludeFromSemantics: true,
-                          child: Text(
-                            displayName,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                          // The label above already announces the name.
+                          child: ExcludeSemantics(
+                            child: Text(
+                              displayName,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ),
                       ),
