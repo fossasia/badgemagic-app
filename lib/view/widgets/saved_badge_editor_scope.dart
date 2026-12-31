@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
 import 'package:badgemagic/providers/speed_dial_provider.dart';
@@ -8,14 +6,12 @@ import 'package:provider/provider.dart';
 
 /// Keeps edits to a saved badge separate from the home screen's draft.
 class SavedBadgeEditorScope extends StatelessWidget {
-  final Map<Object, Uint8List?> imageCache;
-  final List<String> vectors;
+  final InlineImageProvider library;
   final Widget child;
 
   const SavedBadgeEditorScope({
     super.key,
-    required this.imageCache,
-    required this.vectors,
+    required this.library,
     required this.child,
   });
 
@@ -24,9 +20,7 @@ class SavedBadgeEditorScope extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(
-          create: (_) => InlineImageProvider()
-            ..imageCache = Map.of(imageCache)
-            ..vectors = List.of(vectors)
+          create: (_) => InlineImageProvider.forEditor(library)
             ..isCacheInitialized = true,
         ),
         ChangeNotifierProvider(create: (_) => AnimationBadgeProvider()),

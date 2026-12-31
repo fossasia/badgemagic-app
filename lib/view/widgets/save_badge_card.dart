@@ -165,8 +165,7 @@ class SaveBadgeCard extends StatelessWidget {
                             navigator.push<void>(
                               MaterialPageRoute(
                                 builder: (context) => SavedBadgeEditorScope(
-                                  imageCache: images.imageCache,
-                                  vectors: images.vectors,
+                                  library: images,
                                   child: HomeScreen(
                                     savedBadgeFilename: badgeData.key,
                                   ),

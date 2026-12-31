@@ -18,8 +18,7 @@ void main() {
     late SpeedDialProvider editorSpeed;
     await tester.pumpWidget(
       SavedBadgeEditorScope(
-        imageCache: homeImages.imageCache,
-        vectors: homeImages.vectors,
+        library: homeImages,
         child: Builder(builder: (context) {
           editorImages = context.read<InlineImageProvider>();
           editorSpeed = context.read<SpeedDialProvider>();
@@ -29,12 +28,17 @@ void main() {
     );
     editorImages.getController().text = 'Saved badge';
     editorSpeed.setDialValue(7);
-    editorImages.imageCache[42] = null;
+    var notifications = 0;
+    editorImages.addListener(() => notifications++);
+    homeImages.imageCache[42] = null;
+    homeImages.notify();
+    expect(notifications, 1);
     expect(editorImages.getController().text, 'Saved badge');
     expect(homeImages.getController().text, 'Home draft');
     expect(homeSpeed.getOuterValue(), 3);
-    expect(homeImages.imageCache.containsKey(42), isFalse);
+    expect(editorImages.imageCache.containsKey(42), isTrue);
     await tester.pumpWidget(const SizedBox());
+    homeImages.notify();
     homeSpeed.dispose();
     homeAnimation.dispose();
     homeImages.dispose();

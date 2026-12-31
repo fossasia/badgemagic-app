@@ -11,13 +11,20 @@ class InlineImageProvider extends ChangeNotifier {
 
   // Share the library but keep cursor, controller and frame selection local.
   InlineImageProvider.forEditor(InlineImageProvider library) {
+    _library = library;
     vectors = library.vectors;
     imageCache = library.imageCache;
     clipartsCache = library.clipartsCache;
+    library.addListener(_onLibraryChanged);
   }
+
+  InlineImageProvider? _library;
+
+  void _onLibraryChanged() => notifyListeners();
 
   @override
   void dispose() {
+    _library?.removeListener(_onLibraryChanged);
     message.dispose();
     super.dispose();
   }

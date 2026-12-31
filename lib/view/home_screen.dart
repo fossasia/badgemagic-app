@@ -335,7 +335,6 @@ class _BadgeEditorState extends State<_BadgeEditor>
     WidgetsBinding.instance.removeObserver(this);
     inlineImageController.removeListener(handleTextChange);
     inlineImageController.removeListener(_debouncedSavePreferences);
-    if (widget.savedBadgeFilename != null) inlineImageController.dispose();
     animationProvider.removeListener(_debouncedSavePreferences);
     speedDialProvider.removeListener(_debouncedSavePreferences);
     _tabController.dispose();
@@ -386,6 +385,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
     }
     try {
       final ByteData bytes = await rootBundle.load(assetPath);
+      if (!mounted) return;
       final frames = imageUtils.decodeGifFramesToBool(
         bytes.buffer.asUint8List(),
       );
