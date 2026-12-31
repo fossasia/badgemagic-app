@@ -26,12 +26,13 @@ for attempt in $(seq "$ATTEMPTS"); do
   group=$(jobs -p %%)
 
   SECONDS=0
-  while [ "$SECONDS" -lt "$CONNECT_TIMEOUT" ]; do
-    if grep -q "Connecting to Flutter application" "$log" || ! kill -0 -- "-$group" 2> /dev/null; then
+  while true; do
+    if grep -q "Connected to Flutter application" "$log" || ! kill -0 -- "-$group" 2> /dev/null; then
       status=0
       wait %% || status=$?
       exit "$status"
     fi
+    [ "$SECONDS" -lt "$CONNECT_TIMEOUT" ] || break
     sleep 2
   done
 
