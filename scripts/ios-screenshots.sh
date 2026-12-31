@@ -12,7 +12,7 @@ set -m # Gives each background job its own process group
 UDID="$1"
 APP=build/ios/iphonesimulator/Runner.app
 ATTEMPTS=3
-CONNECT_TIMEOUT="${CONNECT_TIMEOUT:-180}"
+CONNECT_TIMEOUT="${CONNECT_TIMEOUT:-240}"
 
 bundle_id=$(plutil -extract CFBundleIdentifier raw "$APP/Info.plist")
 log=$(mktemp)
