@@ -13,6 +13,7 @@ import 'package:badgemagic/view/widgets/draw_badge.dart';
 import 'package:badgemagic/view/widgets/draw_shape_options_bar.dart';
 import 'package:badgemagic/view/widgets/draw_tool_button.dart';
 import 'package:badgemagic/view/widgets/save_clipart_name_dialog.dart';
+import 'package:badgemagic/others/clipart_image_processor.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -137,6 +138,14 @@ class _DrawBadgeState extends State<DrawBadge> {
     FileHelper fileHelper = FileHelper();
     final l10n = GetIt.instance.get<LocalizationService>().l10n;
 
+    final badgeGrid = widget.badgeGrid;
+
+    final normalizedGrid = badgeGrid == null
+        ? null
+        : ClipartImageProcessor.normalizeClipartHeight(badgeGrid)
+            .map((row) => row.map((pixel) => pixel == 1).toList())
+            .toList();
+
     return CommonScaffold(
       index: 1,
       resizeToAvoidBottomInset: false,
@@ -167,10 +176,7 @@ class _DrawBadgeState extends State<DrawBadge> {
                                 child: BMBadge(
                                   providerInit: (provider) =>
                                       drawToggle = provider,
-                                  badgeGrid: widget.badgeGrid
-                                      ?.map(
-                                          (e) => e.map((e) => e == 1).toList())
-                                      .toList(),
+                                  badgeGrid: normalizedGrid,
                                 ),
                               ),
                             ),
@@ -181,9 +187,7 @@ class _DrawBadgeState extends State<DrawBadge> {
                         padding: const EdgeInsets.symmetric(horizontal: 8.0),
                         child: BMBadge(
                           providerInit: (provider) => drawToggle = provider,
-                          badgeGrid: widget.badgeGrid
-                              ?.map((e) => e.map((e) => e == 1).toList())
-                              .toList(),
+                          badgeGrid: normalizedGrid,
                         ),
                       ),
                     ),
