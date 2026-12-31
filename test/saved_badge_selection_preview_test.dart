@@ -5,10 +5,14 @@ import 'package:badgemagic/others/globals.dart' as globals;
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/badge_scan_provider.dart';
+import 'package:badgemagic/providers/badge_slot_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
+import 'package:badgemagic/providers/saved_badge_provider.dart';
 import 'package:badgemagic/providers/service_locator.dart';
 import 'package:badgemagic/view/save_badge_screen.dart';
 import 'package:badgemagic/view/widgets/animated_badge.dart';
+import 'package:badgemagic/view/widgets/badge_paint.dart';
+import 'package:badgemagic/view/widgets/saved_badge_listview.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,10 +48,21 @@ void main() {
   int litCount(List<List<bool>> grid) =>
       grid.fold(0, (sum, row) => sum + row.where((cell) => cell).length);
 
-  List<List<bool>> readPreviewGrid(WidgetTester tester) {
-    final provider =
-        tester.element(find.byType(AnimationBadge)).read<AnimationBadgeProvider>();
+  List<List<bool>> readNewGrid(WidgetTester tester) {
+    final provider = tester
+        .element(find.byType(AnimationBadge))
+        .read<AnimationBadgeProvider>();
     return cloneGrid(provider.getNewGrid());
+  }
+
+  List<List<bool>> readPaintedGrid(WidgetTester tester) {
+    final customPaint = tester.widget<CustomPaint>(
+      find.descendant(
+        of: find.byType(AnimationBadge),
+        matching: find.byType(CustomPaint),
+      ),
+    );
+    return cloneGrid((customPaint.painter! as BadgePaint).grid);
   }
 
   setUp(() async {
@@ -100,30 +115,94 @@ void main() {
     tester,
   ) async {
     await pumpScreen(tester);
-    expect(hasLitLed(readPreviewGrid(tester)), isFalse);
+    expect(hasLitLed(readNewGrid(tester)), isFalse);
+    expect(hasLitLed(readPaintedGrid(tester)), isFalse);
 
     // Long-press the first card to start selection.
     await tester.longPress(find.text('FIXED'));
-    await tester.pump();
-    final firstSelected = readPreviewGrid(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+    final firstSelected = readNewGrid(tester);
     expect(hasLitLed(firstSelected), isTrue);
+    expect(hasLitLed(readPaintedGrid(tester)), isTrue);
     final firstLit = litCount(firstSelected);
 
     // Tap the second card to add it to the selection.
     await tester.tap(find.text('LEFT'));
-    await tester.pump();
-    final bothSelected = readPreviewGrid(tester);
+    await tester.pump(const Duration(milliseconds: 500));
+    final bothSelected = readNewGrid(tester);
     expect(litCount(bothSelected), greaterThan(firstLit));
+    expect(hasLitLed(readPaintedGrid(tester)), isTrue);
 
     // Tap the second card again to deselect it, then the first to clear.
     await tester.tap(find.text('LEFT'));
-    await tester.pump();
-    expect(litCount(readPreviewGrid(tester)), firstLit);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(litCount(readNewGrid(tester)), firstLit);
+    expect(hasLitLed(readPaintedGrid(tester)), isTrue);
 
     await tester.tap(find.text('FIXED'));
-    await tester.pump();
-    expect(hasLitLed(readPreviewGrid(tester)), isFalse);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(hasLitLed(readNewGrid(tester)), isFalse);
+    expect(hasLitLed(readPaintedGrid(tester)), isFalse);
 
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('does not notify selection change when max limit is reached', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 3;
+    tester.view.physicalSize = const Size(360, 780) * 3;
+    addTearDown(tester.view.reset);
+
+    final badges = [
+      for (var i = 0; i < BadgeSlotProvider.maxSelectedBadges + 1; i++)
+        MapEntry('b$i.json', badge('00386CC6C6FEC6C6C6C600', '0x04')),
+    ];
+    final slotProvider = BadgeSlotProvider();
+    for (var i = 0; i < BadgeSlotProvider.maxSelectedBadges; i++) {
+      slotProvider.toggleSelection('b$i.json');
+    }
+    var changes = 0;
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<BadgeSlotProvider>.value(value: slotProvider),
+          ChangeNotifierProvider(create: (_) => AnimationBadgeProvider()),
+          ChangeNotifierProvider(create: (_) => SavedBadgeProvider()),
+          ChangeNotifierProvider<InlineImageProvider>.value(value: images),
+        ],
+        child: ScreenUtilInit(
+          designSize: const Size(360, 690),
+          builder: (_, __) => MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: BadgeListView(
+                isTransferEnabled: true,
+                badges: badges,
+                refreshBadgesCallback: (_) async {},
+                onSelectionChanged: () => changes++,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final lastBadge = find.text('b${BadgeSlotProvider.maxSelectedBadges}');
+    await tester.scrollUntilVisible(lastBadge, 200);
+    await tester.pump();
+    final lastCardMode = find.text('FIXED').last;
+    await tester.tap(lastCardMode);
+    await tester.pump();
+    await tester.longPress(lastCardMode);
+    await tester.pump();
+
+    expect(changes, 0);
+    expect(
+      slotProvider.isSelected('b${BadgeSlotProvider.maxSelectedBadges}.json'),
+      isFalse,
+    );
   });
 }
