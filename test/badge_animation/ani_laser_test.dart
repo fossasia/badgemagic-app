@@ -57,4 +57,25 @@ void main() {
       expect(canvas[page], everyElement(isTrue), reason: 'page $page');
     }
   });
+
+  test('draws and wipes a last page that is narrower than the badge', () {
+    const pages = 2;
+    const lastPageWidth = 6;
+    final text = [
+      for (final row in _textWithPages(pages))
+        row.sublist(0, _badgeWidth + lastPageWidth),
+    ];
+
+    // The badge stays dark after the last column, until the first page returns.
+    const darkFrom = _stepsPerPage + _badgeWidth + lastPageWidth;
+    for (int step = 0; step < 2 * pages * _stepsPerPage; step++) {
+      final stepInRound = step % (pages * _stepsPerPage);
+      final expected =
+          stepInRound < darkFrom ? {stepInRound ~/ _stepsPerPage} : <int>{};
+      expect(_visiblePages(text, step), expected, reason: 'step $step');
+    }
+
+    final canvas = _render(text, _stepsPerPage + _badgeWidth);
+    expect(canvas[1], List.generate(_badgeWidth, (col) => col < lastPageWidth));
+  });
 }
