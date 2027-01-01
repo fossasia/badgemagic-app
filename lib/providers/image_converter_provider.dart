@@ -20,12 +20,14 @@ class ImageToBadgeConverter {
     img.Image? originalImage = img.decodeImage(imageBytes);
     if (originalImage == null) return null;
 
-    img.Image resizedImage = img.copyResize(
-      originalImage,
-      width: targetCols,
-      height: targetRows,
-      interpolation: img.Interpolation.average,
-    );
+    final img.Image resizedImage = img
+        .copyResize(
+          originalImage,
+          width: targetCols,
+          height: targetRows,
+          interpolation: img.Interpolation.average,
+        )
+        .convert(format: img.Format.uint8, numChannels: 4);
 
     List<List<bool>> grid = List.generate(
       targetRows,
@@ -35,8 +37,12 @@ class ImageToBadgeConverter {
     for (int y = 0; y < targetRows; y++) {
       for (int x = 0; x < targetCols; x++) {
         img.Pixel pixel = resizedImage.getPixel(x, y);
-        double luminance =
-            (0.299 * pixel.r) + (0.587 * pixel.g) + (0.114 * pixel.b);
+        // Composite over white so transparent pixels stay off.
+        final double alpha = pixel.a / 255.0;
+        final double r = pixel.r * alpha + 255.0 * (1.0 - alpha);
+        final double g = pixel.g * alpha + 255.0 * (1.0 - alpha);
+        final double b = pixel.b * alpha + 255.0 * (1.0 - alpha);
+        double luminance = (0.299 * r) + (0.587 * g) + (0.114 * b);
         grid[y][x] = luminance < threshold;
       }
     }
