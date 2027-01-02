@@ -16,6 +16,11 @@ class InlineImageProvider extends ChangeNotifier {
     clipartsCache = library.clipartsCache;
   }
 
+  static final placeholderPattern = RegExp(r'<<(\d+)>>');
+
+  static String placeholderFor(int index) =>
+      '<<${index.toString().padLeft(2, '0')}>>';
+
   Future<void> reloadSavedBadgeCache() async {
     savedBadgeCache = await FileHelper.readBadgeFiles();
     notifyListeners();
@@ -24,8 +29,6 @@ class InlineImageProvider extends ChangeNotifier {
   bool isCacheInitialized = false;
 
   List<MapEntry<String, Map<String, dynamic>>> savedBadgeCache = [];
-
-  Set<int> availableKeys = {};
 
   bool isBackSpacePressed = false;
 
@@ -62,6 +65,7 @@ class InlineImageProvider extends ChangeNotifier {
       notifyListeners();
     } catch (e) {
       logger.e('Error loading asset manifest: $e');
+      rethrow;
     }
   }
 
@@ -95,7 +99,25 @@ class InlineImageProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Object? clipartKey(String filename) => imageCache.keys
+      .whereType<List>()
+      .where((key) => key.length > 1 && key.first == filename)
+      .firstOrNull;
+
+  Object? imageKeyForIndex(int index) => imageCache.keys
+      .where((key) =>
+          key == index || (key is List && key.length > 1 && key[1] == index))
+      .firstOrNull;
+
+  // Library keys hold a filename. A badge can also supply its own pixels
+  // after the user removes the corresponding file from the library.
+  List<List<int>>? clipartPixels(List key) {
+    final source = key.first;
+    return source is List<List<int>> ? source : clipartsCache[source];
+  }
+
   void removeFromCache(String filename) {
+    clipartsCache.remove(filename);
     imageCache.removeWhere(
       (key, value) => key is List && key.isNotEmpty && key[0] == filename,
     );
@@ -108,6 +130,7 @@ class InlineImageProvider extends ChangeNotifier {
       _loading ??= _generateImageCache().whenComplete(() => _loading = null);
 
   Future<void> _generateImageCache() async {
+    isCacheInitialized = false;
     imageCache.clear();
     FileHelper fileHelper = FileHelper();
     await initVectors();
@@ -131,7 +154,7 @@ class InlineImageProvider extends ChangeNotifier {
       index = key[1];
     }
     logger.d('Inserting image at index: $index');
-    String placeholder = index < 10 ? '<<0$index>>' : '<<$index>>';
+    final placeholder = placeholderFor(index);
     final target = activeFrameController ?? message;
     int cursorPos =
         target.selection.baseOffset == -1 ? 0 : target.selection.baseOffset;
