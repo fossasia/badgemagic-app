@@ -42,6 +42,7 @@ class SettingsScreenState extends State<SettingsScreen> {
 
   late BadgeScanMode _scanMode;
   late List<TextEditingController> _controllers;
+  final Set<TextEditingController> _selectedControllers = {};
   bool _isStreamingEnabled = false;
   late SharedPreferences prefs;
   bool autoCheck = false;
@@ -141,10 +142,16 @@ class SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _loadSecureConnectionSetting() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _isSecureConnectionEnabled =
           prefs.getBool('secure_connection_pin') ?? false;
     });
+  }
+
+  Future<void> _saveSecureConnectionSetting(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('secure_connection_pin', value);
   }
 
   Future<void> _loadUsbSetting() async {
@@ -439,6 +446,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                     setState(() {
                       _isSecureConnectionEnabled = value;
                     });
+                    _saveSecureConnectionSetting(value);
                   },
                 ),
                 const SizedBox(height: 8),
@@ -452,6 +460,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                     setState(() {
                       _isStreamingEnabled = value;
                     });
+                    provider.setStreamingEnabled(value);
                   },
                 ),
                 const SizedBox(height: 8),
@@ -488,72 +497,110 @@ class SettingsScreenState extends State<SettingsScreen> {
                   leading: Radio<BadgeScanMode>(
                     value: BadgeScanMode.any,
                     groupValue: _scanMode,
-                    onChanged: (value) => setState(() => _scanMode = value!),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _scanMode = value);
+                      provider.setMode(value);
+                    },
                   ),
-                  onTap: () => setState(() => _scanMode = BadgeScanMode.any),
+                  onTap: () {
+                    setState(() => _scanMode = BadgeScanMode.any);
+                    provider.setMode(BadgeScanMode.any);
+                  },
                 ),
                 ListTile(
                   title: Text(l10n.connectToBadgesWithNames),
                   leading: Radio<BadgeScanMode>(
                     value: BadgeScanMode.specific,
                     groupValue: _scanMode,
-                    onChanged: (value) => setState(() => _scanMode = value!),
+                    onChanged: (value) {
+                      if (value == null) return;
+                      setState(() => _scanMode = value);
+                      provider.setMode(value);
+                    },
                   ),
-                  onTap: () =>
-                      setState(() => _scanMode = BadgeScanMode.specific),
+                  onTap: () {
+                    setState(() => _scanMode = BadgeScanMode.specific);
+                    provider.setMode(BadgeScanMode.specific);
+                  },
                 ),
                 if (_scanMode == BadgeScanMode.specific) ...[
                   if (_controllers.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8.0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              TextButton(
-                                onPressed: () => provider.selectAll(),
-                                child: Text(l10n.selectAll),
-                              ),
-                              TextButton(
-                                onPressed: () => provider.clearSelection(),
-                                child: Text(l10n.clearAll),
-                              ),
-                            ],
-                          ),
-                          if (provider.selectedIndices.isNotEmpty)
-                            ElevatedButton.icon(
-                              onPressed: () {
-                                provider.removeSelectedDevices();
-                                setState(() {
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            Wrap(
+                              spacing: 4,
+                              children: [
+                                TextButton(
+                                  onPressed: () => setState(() {
+                                    _selectedControllers
+                                      ..clear()
+                                      ..addAll(_controllers);
+                                  }),
+                                  child: Text(l10n.selectAll),
+                                ),
+                                TextButton(
+                                  onPressed: () => setState(() {
+                                    _selectedControllers.clear();
+                                  }),
+                                  child: Text(l10n.clearAll),
+                                ),
+                              ],
+                            ),
+                            if (_selectedControllers.isNotEmpty)
+                              ElevatedButton.icon(
+                                onPressed: () {
+                                  final remaining = <TextEditingController>[];
+                                  final toDispose = <TextEditingController>[];
                                   for (final controller in _controllers) {
+                                    if (_selectedControllers
+                                        .contains(controller)) {
+                                      toDispose.add(controller);
+                                    } else {
+                                      remaining.add(controller);
+                                    }
+                                  }
+                                  setState(() {
+                                    _controllers = remaining;
+                                    _selectedControllers.clear();
+                                  });
+                                  for (final controller in toDispose) {
                                     controller.dispose();
                                   }
-                                  _controllers = provider.badgeNames
-                                      .map((name) =>
-                                          TextEditingController(text: name))
-                                      .toList();
-                                });
-                              },
-                              icon: const Icon(Icons.delete, size: 18),
-                              label: Text(l10n.removeWithCount(
-                                  provider.selectedIndices.length.toString())),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: colorError,
-                                foregroundColor: colorOnPrimary,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 12, vertical: 8),
+                                  provider.setBadgeNames(
+                                    _controllers
+                                        .map((c) => c.text.trim())
+                                        .toList(),
+                                  );
+                                },
+                                icon: const Icon(Icons.delete, size: 18),
+                                label: Text(l10n.removeWithCount(
+                                    _selectedControllers.length.toString())),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: colorError,
+                                  foregroundColor: colorOnPrimary,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 8),
+                                ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ..._controllers.asMap().entries.map((entry) {
-                    final index = entry.key;
-                    final controller = entry.value;
-                    final isSelected = provider.isSelected(index);
+                  ..._controllers.map((controller) {
+                    final isSelected =
+                        _selectedControllers.contains(controller);
 
                     return Container(
+                      key: ObjectKey(controller),
                       margin: const EdgeInsets.symmetric(vertical: 4),
                       decoration: BoxDecoration(
                         border: Border.all(
@@ -570,8 +617,11 @@ class SettingsScreenState extends State<SettingsScreen> {
                         children: [
                           Checkbox(
                             value: isSelected,
-                            onChanged: (value) =>
-                                provider.toggleSelection(index),
+                            onChanged: (_) => setState(() {
+                              if (!_selectedControllers.remove(controller)) {
+                                _selectedControllers.add(controller);
+                              }
+                            }),
                             activeColor: colorPrimary,
                           ),
                           Expanded(
@@ -585,8 +635,11 @@ class SettingsScreenState extends State<SettingsScreen> {
                                   contentPadding:
                                       const EdgeInsets.symmetric(vertical: 12),
                                 ),
-                                onChanged: (value) =>
-                                    provider.updateBadgeName(index, value),
+                                onChanged: (_) => provider.setBadgeNames(
+                                  _controllers
+                                      .map((c) => c.text.trim())
+                                      .toList(),
+                                ),
                               ),
                             ),
                           ),
@@ -597,7 +650,6 @@ class SettingsScreenState extends State<SettingsScreen> {
                   TextButton.icon(
                     onPressed: () => setState(() {
                       _controllers.add(TextEditingController());
-                      provider.addBadgeName('');
                     }),
                     icon: const Icon(Icons.add),
                     label: Text(l10n.addMore),
@@ -807,7 +859,9 @@ class SettingsScreenState extends State<SettingsScreen> {
                 Row(
                   children: [
                     const SizedBox(width: 8),
-                    Text(l10n.checkUpdateStartup),
+                    Flexible(
+                      child: Text(l10n.checkUpdateStartup),
+                    ),
                     Checkbox(
                       activeColor: colorPrimary,
                       value: autoCheck,
@@ -819,38 +873,6 @@ class SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 24),
-                Center(
-                  child: GestureDetector(
-                    onTap: () async {
-                      final prefs = await SharedPreferences.getInstance();
-                      await prefs.setBool(
-                          'secure_connection_pin', _isSecureConnectionEnabled);
-                      provider.setMode(_scanMode);
-                      provider.setStreamingEnabled(_isStreamingEnabled);
-                      provider.setBadgeNames(
-                        _controllers.map((c) => c.text.trim()).toList(),
-                      );
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(l10n.scanSettingsSaved)),
-                        );
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 40, vertical: 10),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(AppRadius.small),
-                        color: mdGrey400,
-                      ),
-                      child: Text(
-                        l10n.saveSettings,
-                        style: const TextStyle(color: colorOnSurface),
-                      ),
-                    ),
-                  ),
-                )
               ],
             ),
           ),
