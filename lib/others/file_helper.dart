@@ -402,6 +402,125 @@ class FileHelper {
     return candidate;
   }
 
+  static String _stripJsonExtension(String filename) {
+    final trimmed = filename.trim();
+    if (trimmed.toLowerCase().endsWith('.json')) {
+      return trimmed.substring(0, trimmed.length - 5).trim();
+    }
+    return trimmed;
+  }
+
+  /// Returns true when [name] matches the internal text-metadata filename.
+  static bool isReservedBadgeName(String name) =>
+      _stripJsonExtension(name).toLowerCase() == 'badge_original_texts';
+
+  /// Suggests a copy name such as `"Greeting 2"` for a saved badge,
+  /// incrementing any existing copy number (`2..99`) and avoiding conflicts
+  /// with [existingNames] case-insensitively while respecting UTF-16 and
+  /// POSIX UTF-8 filename byte limits (`<name>.json` <= [maxUtf8Bytes]).
+  static String suggestCopyName(
+    String currentFilename,
+    Iterable<String> existingNames, {
+    String fallbackBase = 'Badge',
+    int maxLength = 200,
+    int maxUtf8Bytes = 255,
+  }) {
+    var clean = _stripJsonExtension(currentFilename);
+    if (clean.isEmpty) {
+      clean = fallbackBase;
+    }
+
+    String root = clean;
+    int nextNumber = 2;
+    final match = RegExp(r'^(.*?)\s+(\d+)$').firstMatch(clean);
+    if (match != null) {
+      final rootPart = match.group(1)!.trimRight();
+      final parsed = int.tryParse(match.group(2)!);
+      if (rootPart.isNotEmpty &&
+          parsed != null &&
+          parsed >= 2 &&
+          parsed <= 99) {
+        root = rootPart;
+        nextNumber = parsed + 1;
+      }
+    }
+
+    final existingLower = existingNames
+        .map((name) => _stripJsonExtension(name).toLowerCase())
+        .toSet();
+    final extensionUtf8Bytes = utf8.encode('.json').length;
+
+    for (int counter = nextNumber;; counter++) {
+      final suffixWithSpace = ' $counter';
+      final maxRootLen =
+          (maxLength - suffixWithSpace.length).clamp(0, root.length);
+      final maxRootUtf8Bytes = (maxUtf8Bytes -
+              extensionUtf8Bytes -
+              utf8.encode(suffixWithSpace).length)
+          .clamp(0, maxUtf8Bytes);
+      final truncatedRoot = (root.length > maxRootLen ||
+              utf8.encode(root).length > maxRootUtf8Bytes)
+          ? _truncateToGraphemeBoundary(root, maxRootLen, maxRootUtf8Bytes)
+          : root;
+      final candidate = (truncatedRoot.isEmpty
+              ? '$counter'
+              : '$truncatedRoot$suffixWithSpace')
+          .trim();
+      if (candidate.length <= maxLength &&
+          utf8.encode('$candidate.json').length <= maxUtf8Bytes &&
+          !existingLower.contains(candidate.toLowerCase())) {
+        return candidate;
+      }
+    }
+  }
+
+  static String _truncateToGraphemeBoundary(
+    String input,
+    int maxCodeUnits,
+    int maxUtf8Bytes,
+  ) {
+    final buffer = StringBuffer();
+    int usedUtf8Bytes = 0;
+    for (final grapheme in input.characters) {
+      final graphemeBytes = utf8.encode(grapheme).length;
+      if (buffer.length + grapheme.length > maxCodeUnits ||
+          usedUtf8Bytes + graphemeBytes > maxUtf8Bytes) {
+        break;
+      }
+      buffer.write(grapheme);
+      usedUtf8Bytes += graphemeBytes;
+    }
+    return buffer.toString().trimRight();
+  }
+
+  /// Returns a suggested unique name for "Save as" when editing [currentFilename].
+  Future<String> suggestSaveAsName(
+    String currentFilename, {
+    String fallbackBase = 'Badge',
+  }) async {
+    final existingNames = <String>{
+      ...imageCacheProvider.savedBadgeCache.map((e) => e.key),
+    };
+    try {
+      final directory = await getApplicationDocumentsDirectory();
+      for (final entity in directory.listSync()) {
+        if (entity is File && entity.path.toLowerCase().endsWith('.json')) {
+          final name = entity.uri.pathSegments.last;
+          if (name != 'badge_original_texts.json') {
+            existingNames.add(name);
+          }
+        }
+      }
+    } catch (e) {
+      logger.w('Could not list saved badges for Save as suggestion: $e');
+    }
+    return suggestCopyName(
+      currentFilename,
+      existingNames,
+      fallbackBase: fallbackBase,
+    );
+  }
+
   Future<bool> importBadgeData(BuildContext context) async {
     try {
       final result = await FilePicker.pickFiles(

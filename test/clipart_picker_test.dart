@@ -156,8 +156,6 @@ void main() {
     for (final save in [false, true]) {
       await tester.tap(find.byIcon(Icons.edit));
       await settle(tester);
-      await tester.tap(find.text('Yes'));
-      await settle(tester);
       final editor = tester.widget<BadgeTextInputField>(field).controller;
       await waitFor(() => editor.text == 'Saved');
       expect(draft.text, 'My draft');
@@ -174,6 +172,9 @@ void main() {
       editor.text = 'Changed';
       if (save) {
         await tester.tap(find.text('Save'));
+        await settle(tester);
+        await tester
+            .tap(find.byKey(const Key('save_changes_overwrite_option')));
         await waitFor(() =>
             find.byType(HomeScreen, skipOffstage: false).evaluate().length ==
             1);
