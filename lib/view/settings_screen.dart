@@ -183,7 +183,8 @@ class SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _handleManualUpdateCheck() async {
-    if (_selectedHardwareVariant == null) {
+    final variant = _selectedHardwareVariant;
+    if (variant == null) {
       _showSelectBadgeDialog();
       return;
     }
@@ -194,12 +195,20 @@ class SettingsScreenState extends State<SettingsScreen> {
       _availableUpdate = null;
     });
 
-    final updateInfo =
-        await _flasher.checkForUpdates(_selectedHardwareVariant!);
+    Map<String, dynamic>? updateInfo;
+    bool checkFailed = false;
+    try {
+      updateInfo = await _flasher.checkForUpdates(variant);
+    } catch (e) {
+      logger.e('Firmware update check failed: $e');
+      checkFailed = true;
+    }
 
     if (mounted) {
       setState(() {
         _isCheckingUpdate = false;
+        // The badge model was changed during the check, so the result is stale.
+        if (variant != _selectedHardwareVariant) return;
         if (updateInfo != null) {
           _availableUpdate = updateInfo;
           viaUSB = (Platform.isAndroid || Platform.isLinux) &&
@@ -209,7 +218,9 @@ class SettingsScreenState extends State<SettingsScreen> {
             viaBLE = _availableUpdate!['hasOtaFirmware'] == true;
           }
         } else {
-          _updateStatusMessage = l10n.alreadyUpdatedStatusMessage;
+          _updateStatusMessage = checkFailed
+              ? l10n.checkFirmwareFailed
+              : l10n.alreadyUpdatedStatusMessage;
         }
       });
     }
@@ -306,9 +317,14 @@ class SettingsScreenState extends State<SettingsScreen> {
     });
 
     try {
-      final String downloadUrl = _availableUpdate!['downloadUrl'];
-      final Uint8List firmwareData =
-          await _flasher.downloadFirmwareBinary(downloadUrl);
+      final Uint8List firmwareData;
+      try {
+        final String downloadUrl = _availableUpdate!['downloadUrl'];
+        firmwareData = await _flasher.downloadFirmwareBinary(downloadUrl);
+      } catch (_) {
+        ToastUtils().showErrorToast(l10n.firmwareDownloadFailed);
+        rethrow;
+      }
 
       if (mounted) {
         setState(() {
