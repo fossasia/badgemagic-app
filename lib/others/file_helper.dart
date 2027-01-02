@@ -28,6 +28,14 @@ class FileHelper {
   int get _builtins =>
       imageCacheProvider.imageCache.keys.whereType<int>().length;
 
+  /// The picture of a clipart for the text field and the icon list, without
+  /// empty columns left and right. A blank clipart keeps its full size.
+  Future<Uint8List> _clipartImage(List<List<int>> pixels) {
+    final trimmed = ClipartImageProcessor.trimEmptyPadding(pixels);
+    return imageUtils
+        .convert2DListToUint8List(trimmed.isEmpty ? pixels : trimmed);
+  }
+
   void _cacheClipart(
       String name, int id, List<List<int>> pixels, Uint8List bytes) {
     final key = imageCacheProvider.clipartKey(name) ?? [name, id];
@@ -45,7 +53,7 @@ class FileHelper {
     return _files.run(() async {
       final file = File(await FileStorage.filePath(name));
       if (editing && !await file.exists()) return false;
-      final bytes = await imageUtils.convert2DListToUint8List(pixels);
+      final bytes = await _clipartImage(pixels);
       final ids = await ClipartIndex.assign(
           [...imageCacheProvider.clipartsCache.keys, name], _builtins);
       await FileStorage.write(name, jsonEncode(pixels));
@@ -81,14 +89,12 @@ class FileHelper {
   }
 
   Future<bool> updateClipart(String filename, List<List<int>> image) async {
-    final List<List<int>> trimmed =
-        ClipartImageProcessor.trimEmptyPadding(image);
-    if (trimmed.isEmpty) {
-      logger.i('Skipping save: clipart is empty after trimming');
+    if (ClipartImageProcessor.trimEmptyPadding(image).isEmpty) {
+      logger.i('Skipping save: clipart is empty');
       return false;
     }
 
-    return _writeClipart(filename, trimmed, editing: true);
+    return _writeClipart(filename, image, editing: true);
   }
 
   Future<void> loadImageCacheFromFiles() => _files.run(() async {
@@ -104,8 +110,7 @@ class FileHelper {
         final ids = await ClipartIndex.assign(names, _builtins, loading: true);
         final images = <Object, Uint8List>{};
         for (final name in names) {
-          images[[name, ids[name]!]] =
-              await imageUtils.convert2DListToUint8List(cliparts[name]!);
+          images[[name, ids[name]!]] = await _clipartImage(cliparts[name]!);
         }
         // Expose a clipart only once its picker entry is ready.
         imageCacheProvider.clipartsCache
