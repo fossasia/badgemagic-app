@@ -68,165 +68,155 @@ class SaveBadgeCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Flexible(
-                  child: Padding(
-                    padding: EdgeInsets.only(right: 8.w),
-                    child: InkWell(
-                      onTap: () {
-                        final slotProvider = Provider.of<BadgeSlotProvider>(
-                            context,
-                            listen: false);
-                        showDialog<void>(
-                          context: context,
-                          builder: (_) => RenameBadgeDialog(
-                            currentFilename: badgeData.key,
-                            badgeData: badgeData,
-                            refreshBadgesCallback: (renamedBadge) {
-                              slotProvider.renameSelection(
-                                  badgeData.key, renamedBadge.key);
-                              return refreshBadgesCallback(renamedBadge);
-                            },
-                          ),
-                        );
-                      },
-                      borderRadius: BorderRadius.circular(AppRadius.small.r),
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                            horizontal: 8.w, vertical: 4.h),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: Colors.grey.shade400,
-                            width: 1,
-                          ),
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.small.r),
+            InkWell(
+              onTap: () {
+                final slotProvider =
+                    Provider.of<BadgeSlotProvider>(context, listen: false);
+                showDialog<void>(
+                  context: context,
+                  builder: (_) => RenameBadgeDialog(
+                    currentFilename: badgeData.key,
+                    badgeData: badgeData,
+                    refreshBadgesCallback: (renamedBadge) {
+                      slotProvider.renameSelection(
+                          badgeData.key, renamedBadge.key);
+                      return refreshBadgesCallback(renamedBadge);
+                    },
+                  ),
+                );
+              },
+              onLongPress: onLongPress,
+              borderRadius: BorderRadius.circular(AppRadius.small.r),
+              child: Container(
+                key: const Key('badge_name_box'),
+                width: double.infinity,
+                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: Colors.grey.shade400,
+                    width: 1,
+                  ),
+                  borderRadius: BorderRadius.circular(AppRadius.small.r),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        badgeData.key.endsWith('.json')
+                            ? badgeData.key
+                                .substring(0, badgeData.key.length - 5)
+                            : badgeData.key,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                badgeData.key
-                                    .substring(0, badgeData.key.length - 5),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
-                                ),
-                                softWrap: true,
-                                overflow: TextOverflow.ellipsis,
-                                maxLines: 1,
-                              ),
-                            ),
-                            SizedBox(width: 4.w),
-                            Icon(
-                              Icons.edit_outlined,
-                              size: 14,
-                              color: Colors.grey.shade600,
-                            ),
-                          ],
-                        ),
+                        softWrap: true,
                       ),
                     ),
-                  ),
+                    SizedBox(width: 8.w),
+                    Icon(
+                      Icons.drive_file_rename_outline,
+                      size: 18,
+                      color: Colors.grey.shade600,
+                    ),
+                  ],
                 ),
-                Consumer<SavedBadgeProvider>(
-                  builder: (context, provider, widget) => Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: Image.asset(
-                          "assets/icons/t_play.png",
-                          height: 20,
-                          color: colorOnSurface,
-                        ),
-                        onPressed: () {
-                          provider.savedBadgeAnimation(
-                              badgeData.value,
-                              Provider.of<AnimationBadgeProvider>(context,
-                                  listen: false));
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(
-                          Icons.edit,
-                          color: colorOnSurface,
-                        ),
-                        onPressed: () async {
-                          final navigator = Navigator.of(context);
-                          final confirmed =
-                              await provider.showEditBadgeConfirmation(context);
-                          if (confirmed) {
-                            navigator.push(
-                              MaterialPageRoute(
-                                builder: (context) => HomeScreen(
-                                  savedBadgeFilename: badgeData.key,
-                                ),
-                              ),
-                            );
-                          }
-                        },
-                      ),
-                      IconButton(
-                        icon: Image.asset(
-                          "assets/icons/t_updown.png",
-                          height: 24.h,
-                          color: colorOnSurface,
-                        ),
-                        onPressed: () {
-                          runWithTransferDialog(
-                            context,
-                            () => badge.checkAndTransfer(null, null, null, null,
-                                null, null, badgeData.value, true, context),
-                          );
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(
-                          Icons.share,
-                          color: colorOnSurface,
-                        ),
-                        onPressed: () {
-                          _showShareOptions(context);
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(
-                          Icons.delete,
-                          color: colorOnSurface,
-                        ),
-                        onPressed: () async {
-                          final slotProvider = Provider.of<BadgeSlotProvider>(
-                              context,
-                              listen: false);
-                          final imgProvider = Provider.of<InlineImageProvider>(
-                              context,
-                              listen: false);
-                          final aniProvider =
-                              Provider.of<AnimationBadgeProvider>(context,
-                                  listen: false);
-                          final confirmed = await _showDeleteDialog(context);
-                          if (confirmed == true) {
-                            file.deleteFile(badgeData.key);
-                            if (slotProvider.isSelected(badgeData.key)) {
-                              slotProvider.toggleSelection(badgeData.key);
-                            }
-                            toastUtils.showToast("Badge Deleted Successfully");
-                            await refreshBadgesCallback(badgeData);
-                            provider.updateSelectionPreview(
-                                slotProvider.selectedBadges,
-                                imgProvider.savedBadgeCache,
-                                aniProvider);
-                          }
-                        },
-                      ),
-                    ],
+              ),
+            ),
+            SizedBox(height: 4.h),
+            Consumer<SavedBadgeProvider>(
+              builder: (context, provider, widget) => Row(
+                key: const Key('badge_action_row'),
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    icon: Image.asset(
+                      "assets/icons/t_play.png",
+                      height: 20,
+                      color: colorOnSurface,
+                    ),
+                    onPressed: () {
+                      provider.savedBadgeAnimation(
+                          badgeData.value,
+                          Provider.of<AnimationBadgeProvider>(context,
+                              listen: false));
+                    },
                   ),
-                ),
-              ],
+                  IconButton(
+                    icon: const Icon(
+                      Icons.edit,
+                      color: colorOnSurface,
+                    ),
+                    onPressed: () async {
+                      final navigator = Navigator.of(context);
+                      final confirmed =
+                          await provider.showEditBadgeConfirmation(context);
+                      if (confirmed) {
+                        navigator.push(
+                          MaterialPageRoute(
+                            builder: (context) => HomeScreen(
+                              savedBadgeFilename: badgeData.key,
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                  IconButton(
+                    icon: Image.asset(
+                      "assets/icons/t_updown.png",
+                      height: 24.h,
+                      color: colorOnSurface,
+                    ),
+                    onPressed: () {
+                      runWithTransferDialog(
+                        context,
+                        () => badge.checkAndTransfer(null, null, null, null,
+                            null, null, badgeData.value, true, context),
+                      );
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.share,
+                      color: colorOnSurface,
+                    ),
+                    onPressed: () {
+                      _showShareOptions(context);
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.delete,
+                      color: colorOnSurface,
+                    ),
+                    onPressed: () async {
+                      final slotProvider = Provider.of<BadgeSlotProvider>(
+                          context,
+                          listen: false);
+                      final imgProvider = Provider.of<InlineImageProvider>(
+                          context,
+                          listen: false);
+                      final aniProvider = Provider.of<AnimationBadgeProvider>(
+                          context,
+                          listen: false);
+                      final confirmed = await _showDeleteDialog(context);
+                      if (confirmed == true) {
+                        file.deleteFile(badgeData.key);
+                        if (slotProvider.isSelected(badgeData.key)) {
+                          slotProvider.toggleSelection(badgeData.key);
+                        }
+                        toastUtils.showToast("Badge Deleted Successfully");
+                        await refreshBadgesCallback(badgeData);
+                        provider.updateSelectionPreview(
+                            slotProvider.selectedBadges,
+                            imgProvider.savedBadgeCache,
+                            aniProvider);
+                      }
+                    },
+                  ),
+                ],
+              ),
             ),
             SizedBox(height: 8.h),
             Row(
