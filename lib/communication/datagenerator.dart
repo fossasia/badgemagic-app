@@ -1,6 +1,8 @@
 import 'dart:io';
 
+import 'package:badgemagic/communication/transfer_cancellation.dart';
 import 'package:badgemagic/models/data.dart';
+import 'package:badgemagic/others/app_logger.dart';
 import 'package:badgemagic/others/data_to_bytearray_converter.dart';
 import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/providers/badge_message_provider.dart';
@@ -13,8 +15,11 @@ import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog.dart';
 import 'package:badgemagic/view/widgets/ble_progress_dialog_controller.dart';
 
+/// Returns whether the transfer can go on, asking the person to allow Bluetooth
+/// and to turn it on if necessary. Shows an error in the dialog if they don't.
 Future<bool> checkAdapterState() async {
-  final adapterState = await UniversalBle.getBluetoothAvailabilityState();
+  // Lets Cancel work before the transfer itself starts.
+  final cancellation = TransferCancellation.startNew();
   final l10n = GetIt.instance.get<LocalizationService>().l10n;
   final bleDialogController = GetIt.instance<BleDialogController>();
 
@@ -31,15 +36,34 @@ Future<bool> checkAdapterState() async {
     }
   }
 
-  if (adapterState != AvailabilityState.poweredOn) {
-    try {
-      await UniversalBle.enableBluetooth();
-    } catch (e) {
-      bleDialogController.update(BleDialogStatus.error, l10n.turnBLEOn);
-    }
-    return false;
+  final adapterState = await UniversalBle.getBluetoothAvailabilityState();
+  if (adapterState == AvailabilityState.poweredOn) {
+    return !cancellation.isCancelled;
   }
-  return true;
+
+  logger.w('Bluetooth is currently disabled/unavailable: $adapterState');
+  bool isOn = false;
+  try {
+    // Leave time to answer the system prompt, the default is 10 seconds.
+    final accepted =
+        await UniversalBle.enableBluetooth(timeout: const Duration(minutes: 1));
+    // The adapter can be on a moment after the answer. Linux may even answer
+    // false first, but on Android false means that the person declined.
+    final canTurnOn = accepted || !Platform.isAndroid;
+    for (int i = 0; canTurnOn && !isOn && i < 10; i++) {
+      if (i > 0) await Future.delayed(const Duration(milliseconds: 200));
+      isOn = await UniversalBle.getBluetoothAvailabilityState() ==
+          AvailabilityState.poweredOn;
+    }
+  } catch (e) {
+    logger.w('Could not turn on Bluetooth: $e');
+  }
+  if (cancellation.isCancelled) return false;
+  if (!isOn) {
+    bleDialogController.update(
+        BleDialogStatus.error, l10n.turnOnBluetoothMessage);
+  }
+  return isOn;
 }
 
 class DataTransferManager {
