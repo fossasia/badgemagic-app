@@ -258,6 +258,15 @@ class _SaveBadgeScreenState extends State<SaveBadgeScreen> {
                                   setState(() {});
                                   return Future.value();
                                 },
+                                onSelectionChanged: () {
+                                  savedBadgeProvider.updateSelectionPreview(
+                                    context
+                                        .read<BadgeSlotProvider>()
+                                        .selectedBadges,
+                                    provider.savedBadgeCache,
+                                    animationBadgeProvider,
+                                  );
+                                },
                               );
                             }),
                       ),

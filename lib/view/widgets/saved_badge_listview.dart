@@ -36,13 +36,16 @@ class BadgeListView extends StatelessWidget {
               refreshBadgesCallback: refreshBadgesCallback,
               isSelected: isSelected,
               onLongPress: () {
-                slotProvider.toggleSelection(badgeKey);
-                if (onSelectionChanged != null) onSelectionChanged!();
+                if (slotProvider.canSelectMore || isSelected) {
+                  slotProvider.toggleSelection(badgeKey);
+                  onSelectionChanged?.call();
+                }
               },
               onTap: () {
-                if (slotProvider.selectedBadges.isNotEmpty) {
+                if (slotProvider.selectedBadges.isNotEmpty &&
+                    (slotProvider.canSelectMore || isSelected)) {
                   slotProvider.toggleSelection(badgeKey);
-                  if (onSelectionChanged != null) onSelectionChanged!();
+                  onSelectionChanged?.call();
                 }
               },
             );
