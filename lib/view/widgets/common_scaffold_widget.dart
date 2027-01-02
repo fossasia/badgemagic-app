@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 
 class CommonScaffold extends StatelessWidget {
   final String title;
+  final Widget? titleWidget;
   final Widget body;
   final Key? scaffoldKey;
   final int index;
@@ -20,6 +21,7 @@ class CommonScaffold extends StatelessWidget {
     super.key,
     required this.body,
     required this.title,
+    this.titleWidget,
     this.scaffoldKey,
     this.actions,
     required this.index,
@@ -47,10 +49,11 @@ class CommonScaffold extends StatelessWidget {
           );
         }),
         backgroundColor: colorPrimary,
-        title: Text(
-          title,
-          style: const TextStyle(color: colorOnPrimary),
-        ),
+        title: titleWidget ??
+            Text(
+              title,
+              style: const TextStyle(color: colorOnPrimary),
+            ),
         actions: [
           Consumer<AnimationBadgeProvider>(
             builder: (context, animProvider, _) {

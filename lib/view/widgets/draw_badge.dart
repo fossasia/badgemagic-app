@@ -1,35 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:badgemagic/others/clipart_drawing_tools.dart';
 import 'package:badgemagic/providers/draw_badge_provider.dart';
 import 'package:badgemagic/view/widgets/badge_paint.dart';
 import 'package:badgemagic/utils/badge_utils.dart';
 
 class BMBadge extends StatefulWidget {
-  final void Function(DrawBadgeProvider provider)? providerInit;
-  final List<List<bool>>? badgeGrid;
+  final DrawBadgeProvider provider;
 
-  const BMBadge({super.key, this.providerInit, this.badgeGrid});
+  const BMBadge({super.key, required this.provider});
 
   @override
   State<BMBadge> createState() => _BMBadgeState();
 }
 
 class _BMBadgeState extends State<BMBadge> {
-  final drawProvider = DrawBadgeProvider();
+  DrawBadgeProvider get drawProvider => widget.provider;
   final badgeUtils = BadgeUtils();
   Offset? dragStart;
-
-  static const int gridWidth = 44;
-  static const int gridHeight = 11;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.providerInit != null) widget.providerInit!(drawProvider);
-    if (widget.badgeGrid != null) {
-      drawProvider.updateDrawViewGrid(widget.badgeGrid!);
-    }
-  }
 
   Size _getBadgeRenderSize() {
     final renderBox = context.findRenderObject() as RenderBox?;
@@ -43,7 +31,7 @@ class _BMBadgeState extends State<BMBadge> {
     return renderBox.globalToLocal(globalPosition);
   }
 
-  ({int x, int y}) _localToGrid(Offset localPosition) {
+  ClipartPixel _localToGrid(Offset localPosition) {
     final size = _getBadgeRenderSize();
     if (size == Size.zero) return (x: 0, y: 0);
 
@@ -57,7 +45,7 @@ class _BMBadgeState extends State<BMBadge> {
     double badgeHeight = badgeSize.key;
     double badgeWidth = badgeSize.value;
 
-    var cellSize = badgeWidth / gridWidth;
+    var cellSize = badgeWidth / drawProvider.cols;
 
     MapEntry<double, double> cellStartCoordinate =
         badgeUtils.getCellStartCoordinate(offsetWidthBadgeBackground,
@@ -68,19 +56,20 @@ class _BMBadgeState extends State<BMBadge> {
     double relativeX = localPosition.dx - cellStartX;
     double relativeY = localPosition.dy - cellStartY;
 
-    int col = (relativeX / (cellSize * 0.93)).floor().clamp(0, gridWidth - 1);
-    int row = (relativeY / cellSize).floor().clamp(0, gridHeight - 1);
+    int col =
+        (relativeX / (cellSize * 0.93)).floor().clamp(0, drawProvider.cols - 1);
+    int row = (relativeY / cellSize).floor().clamp(0, drawProvider.rows - 1);
 
-    return (x: row, y: col);
+    return (x: col, y: row);
   }
 
   void _handlePanStart(DragStartDetails details) {
+    if (!drawProvider.beginStroke()) return;
     dragStart = _getLocalPosition(details.globalPosition);
-    drawProvider.pushToUndoStack();
 
     if (drawProvider.selectedShape == DrawShape.freehand && dragStart != null) {
       final gridPos = _localToGrid(dragStart!);
-      drawProvider.setCell(gridPos.x, gridPos.y, drawProvider.getIsDrawing(),
+      drawProvider.setCell(gridPos.y, gridPos.x, drawProvider.getIsDrawing(),
           preview: false);
     }
   }
@@ -98,25 +87,27 @@ class _BMBadgeState extends State<BMBadge> {
 
     switch (shape) {
       case DrawShape.freehand:
-        _drawLine(start.x, start.y, end.x, end.y, preview: false);
+        for (final p in ClipartDrawingTools.line(start, end)) {
+          drawProvider.setCell(p.y, p.x, drawProvider.getIsDrawing());
+        }
         dragStart = localPosition;
         break;
       case DrawShape.square:
         int size = ((end.x - start.x).abs() + (end.y - start.y).abs()) ~/ 2;
-        _drawSquare(start.x, start.y, size, preview: true);
+        _drawSquare(start.y, start.x, size, preview: true);
         break;
       case DrawShape.rectangle:
-        int w = (end.y - start.y).abs() ~/ 2;
-        int h = (end.x - start.x).abs() ~/ 2;
-        _drawRectangle(start.x, start.y, h, w, preview: true);
+        int w = (end.x - start.x).abs() ~/ 2;
+        int h = (end.y - start.y).abs() ~/ 2;
+        _drawRectangle(start.y, start.x, h, w, preview: true);
         break;
       case DrawShape.circle:
         int radius = ((end.x - start.x).abs() + (end.y - start.y).abs()) ~/ 2;
-        _drawCircle(start.x, start.y, radius, preview: true);
+        _drawCircle(start.y, start.x, radius, preview: true);
         break;
       case DrawShape.triangle:
-        int height = (end.x - start.x).abs();
-        _drawTriangle(start.x, start.y, height, preview: true);
+        int height = (end.y - start.y).abs();
+        _drawTriangle(start.y, start.x, height, preview: true);
         break;
     }
 
@@ -125,32 +116,9 @@ class _BMBadgeState extends State<BMBadge> {
     }
   }
 
-  void _handlePanEnd(DragEndDetails details) {
-    if (drawProvider.selectedShape != DrawShape.freehand) {
-      drawProvider.commitGridUpdate();
-    }
+  void _endStroke({bool cancelled = false}) {
+    drawProvider.endStroke(cancelled: cancelled);
     dragStart = null;
-  }
-
-  void _drawLine(int r1, int c1, int r2, int c2, {bool preview = false}) {
-    int dx = (c2 - c1).abs(), dy = (r2 - r1).abs();
-    int sx = c1 < c2 ? 1 : -1;
-    int sy = r1 < r2 ? 1 : -1;
-    int err = dx - dy, x = c1, y = r1;
-
-    while (true) {
-      drawProvider.setCell(y, x, drawProvider.getIsDrawing(), preview: preview);
-      if (x == c2 && y == r2) break;
-      int e2 = 2 * err;
-      if (e2 > -dy) {
-        err -= dy;
-        x += sx;
-      }
-      if (e2 < dx) {
-        err += dx;
-        y += sy;
-      }
-    }
   }
 
   void _drawSquare(int row, int col, int radius, {bool preview = false}) {
@@ -201,13 +169,18 @@ class _BMBadgeState extends State<BMBadge> {
         behavior: HitTestBehavior.opaque,
         onPanStart: _handlePanStart,
         onPanUpdate: _handlePanUpdate,
-        onPanEnd: _handlePanEnd,
-        child: AspectRatio(
-          aspectRatio: 4.0,
-          child: Consumer<DrawBadgeProvider>(
-            builder: (_, value, __) => CustomPaint(
-              painter: BadgePaint(grid: value.getDrawViewGrid()),
-              size: Size(width, width / 4.0),
+        onPanEnd: (_) => _endStroke(),
+        // An accepted pan ends even on pointer cancellation. Drop a shape
+        // preview before the recognizer can commit the interrupted drag.
+        child: Listener(
+          onPointerCancel: (_) => _endStroke(cancelled: true),
+          child: AspectRatio(
+            aspectRatio: 4.0,
+            child: Consumer<DrawBadgeProvider>(
+              builder: (_, value, __) => CustomPaint(
+                painter: BadgePaint(grid: value.getDrawViewGrid()),
+                size: Size(width, width / 4.0),
+              ),
             ),
           ),
         ),

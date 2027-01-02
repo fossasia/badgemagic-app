@@ -138,7 +138,7 @@ packages:
     source: hosted
     version: "0.3.5+5"
   crypto:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: crypto
       sha256: e3626ae6270383c9e3a549f34c9e4cd26c09ae6a9adaab2bf4737a00340efdc4
@@ -177,6 +177,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.8.0"
+  dinja:
+    dependency: transitive
+    description:
+      name: dinja
+      sha256: "6162a84657162aba331c4bcf10dd145f6354bb070e90b0732a63820c3db7f7c7"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.3.4"
   extended_text_field:
     dependency: "direct main"
     description:
@@ -202,7 +210,7 @@ packages:
     source: hosted
     version: "1.3.3"
   ffi:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: ffi
       sha256: "6d7fd89431262d8f3125e81b50d3847a091d846eafcd4fdb88dd06f36d705a45"
@@ -612,6 +620,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.1"
+  llamadart:
+    dependency: "direct main"
+    description:
+      name: llamadart
+      sha256: ce4d052eeea87036b4e9fd2784fedd2988d0506630151b2e6ce8c5ae60c86034
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.38.0"
   logger:
     dependency: "direct main"
     description:
@@ -1219,4 +1235,4 @@ packages:
     version: "3.1.4"
 sdks:
   dart: ">=3.13.0 <4.0.0"
-  flutter: ">=3.50.0"
+  flutter: ">=3.50.3"

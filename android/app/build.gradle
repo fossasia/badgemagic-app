@@ -84,3 +84,8 @@ kotlin {
 flutter {
     source '../..'
 }
+
+dependencies {
+    // Ships libonnxruntime.so for the on-device Pixy graphs. No model assets.
+    implementation "com.microsoft.onnxruntime:onnxruntime-android:1.23.2"
+}

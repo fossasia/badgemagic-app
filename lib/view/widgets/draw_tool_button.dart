@@ -26,8 +26,8 @@ class DrawToolButton extends StatelessWidget {
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
-        minimumSize: const Size(60, 40),
+        padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 4),
+        minimumSize: const Size(48, 48),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -41,7 +41,7 @@ class DrawToolButton extends StatelessWidget {
                   colorFilter: ColorFilter.mode(tint, BlendMode.srcIn),
                 )
               : Icon(icon, color: tint, size: iconSize),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Text(label,
               style: TextStyle(color: tint, fontSize: fontSize),
               maxLines: 1,

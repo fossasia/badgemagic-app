@@ -1,17 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:badgemagic/badge_animation/ani_left.dart';
 import 'package:badgemagic/badge_animation/animation_abstract.dart';
+import 'package:badgemagic/others/clipart_drawing_tools.dart';
 
 enum DrawShape { freehand, square, rectangle, circle, triangle }
 
 class DrawBadgeProvider extends ChangeNotifier {
-  final int rows = 11;
-  final int cols = 44;
+  final int rows = ClipartDrawingTools.height;
+  final int cols = ClipartDrawingTools.width;
 
-  List<List<bool>> _drawViewGrid =
-      List.generate(11, (_) => List.generate(44, (_) => false));
-  final List<List<bool?>> _previewGrid =
-      List.generate(11, (_) => List.generate(44, (_) => null));
+  late List<List<bool>> _drawViewGrid =
+      List.generate(rows, (_) => List.filled(cols, false));
+  late final List<List<bool?>> _previewGrid =
+      List.generate(rows, (_) => List<bool?>.filled(cols, null));
+  bool _manualStroke = false;
   final List<List<List<bool>>> _undoStack = [];
   final List<List<List<bool>>> _redoStack = [];
 
@@ -34,8 +36,40 @@ class DrawBadgeProvider extends ChangeNotifier {
 
   DrawShape get selectedShape => _selectedShape;
   bool getIsDrawing() => isDrawing;
-  bool get canUndo => _undoStack.isNotEmpty;
-  bool get canRedo => _redoStack.isNotEmpty;
+  bool get strokeInProgress => _manualStroke;
+  bool get canUndo => _undoStack.isNotEmpty && !hasPendingPreview;
+  bool get canRedo => _redoStack.isNotEmpty && !hasPendingPreview;
+  bool get hasPendingPreview =>
+      !_manualStroke &&
+      _previewGrid.any((row) => row.any((value) => value != null));
+
+  /// Consecutive calls build on the visible canvas without touching history.
+  bool previewTool(String tool, Object? args) {
+    if (_manualStroke) return false;
+    final changes = ClipartDrawingTools(getDrawViewGrid()).resolve(tool, args);
+    return applyPreviewDelta(changes);
+  }
+
+  /// A toggle can preview an addition or an erasure. A second toggle
+  /// restores the committed value, so a net-zero edit creates no undo step.
+  bool applyPreviewDelta(Iterable<ClipartPixel> changes) {
+    if (_manualStroke) return false;
+    var changed = false;
+    for (final pixel in changes) {
+      final row = _previewGrid[pixel.y];
+      row[pixel.x] =
+          row[pixel.x] == null ? !_drawViewGrid[pixel.y][pixel.x] : null;
+      changed = true;
+    }
+    if (changed) notifyListeners();
+    return changed;
+  }
+
+  void cancelPreview() {
+    if (!hasPendingPreview) return;
+    clearPreviewGrid();
+    notifyListeners();
+  }
 
   void toggleIsDrawing(bool drawing) {
     isDrawing = drawing;
@@ -50,7 +84,8 @@ class DrawBadgeProvider extends ChangeNotifier {
   void setCell(int row, int col, bool value, {bool preview = false}) {
     if (row >= 0 && row < rows && col >= 0 && col < cols) {
       if (preview) {
-        _previewGrid[row][col] = value;
+        _previewGrid[row][col] =
+            value == _drawViewGrid[row][col] ? null : value;
       } else {
         _drawViewGrid[row][col] = value;
         notifyListeners();
@@ -71,6 +106,8 @@ class DrawBadgeProvider extends ChangeNotifier {
   }
 
   void commitGridUpdate() {
+    if (!hasPendingPreview) return;
+    _pushToUndoStack();
     for (int i = 0; i < rows; i++) {
       for (int j = 0; j < cols; j++) {
         if (_previewGrid[i][j] != null) {
@@ -84,6 +121,7 @@ class DrawBadgeProvider extends ChangeNotifier {
   }
 
   void resetDrawViewGrid() {
+    clearPreviewGrid();
     _pushToUndoStack();
     _drawViewGrid =
         List.generate(rows, (_) => List.generate(cols, (_) => false));
@@ -91,6 +129,7 @@ class DrawBadgeProvider extends ChangeNotifier {
   }
 
   void updateDrawViewGrid(List<List<bool>> badgeData) {
+    clearPreviewGrid();
     _pushToUndoStack();
     for (int i = 0; i < rows; i++) {
       for (int j = 0; j < cols; j++) {
@@ -112,12 +151,27 @@ class DrawBadgeProvider extends ChangeNotifier {
     _redoStack.clear();
   }
 
-  void pushToUndoStack() {
-    _pushToUndoStack();
+  // Finger shapes and tool calls share the same preview layer.
+  bool beginStroke() {
+    if (_manualStroke || hasPendingPreview) return false;
+    _manualStroke = true;
+    if (_selectedShape == DrawShape.freehand) _pushToUndoStack();
+    return true;
+  }
+
+  void endStroke({bool cancelled = false}) {
+    if (!_manualStroke) return;
+    _manualStroke = false;
+    if (_selectedShape == DrawShape.freehand) return;
+    if (cancelled) {
+      cancelPreview();
+    } else {
+      commitGridUpdate();
+    }
   }
 
   void undo() {
-    if (_undoStack.isNotEmpty) {
+    if (canUndo) {
       _redoStack.add(_copyGrid(_drawViewGrid));
       _drawViewGrid = _undoStack.removeLast();
       notifyListeners();
@@ -125,7 +179,7 @@ class DrawBadgeProvider extends ChangeNotifier {
   }
 
   void redo() {
-    if (_redoStack.isNotEmpty) {
+    if (canRedo) {
       _undoStack.add(_copyGrid(_drawViewGrid));
       _drawViewGrid = _redoStack.removeLast();
       notifyListeners();

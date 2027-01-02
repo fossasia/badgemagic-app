@@ -74,6 +74,25 @@ The project is based on the work of [Nilhcem](https://github.com/Nilhcem) and ha
 3. **Undo/Redo**: Full drawing history support
 4. **Save as Clipart**: Store your drawings for reuse
 
+#### Architecture study — on-device clipart on 64-bit Android
+
+This draft explores two ways to draw on the same 44 × 11 LED matrix.
+Pixy generates sprites from descriptions. A small language model can also
+edit individual pixels and lines by inspecting the matrix after each turn.
+
+In **Draw Clipart**, select **Activate Paint Model** to download about 1.31 GB.
+If the earlier LFM3 model is installed, activation reuses it and downloads
+about 208 MB of Pixy files. Once the files are verified, drawing works offline.
+
+Enter a description such as “Two apples” and send it. **Keep** commits the
+preview as one undoable edit. **Cancel** discards it. New sprites are placed
+around existing work. For precise changes, open the icon at the start of
+the prompt and select **Edit pixels and lines**. Uncheck **Remove Paint Model**
+to delete the downloaded files.
+
+See the [experiment notes](test_integration/pixy/README.md) for examples,
+limitations and instructions for running both modes locally.
+
 ### Badge Management
 1. **Saved Badges**: Access your library of created badges
 2. **Custom Slot Selection**: Select up to 8 badges for batch operations
