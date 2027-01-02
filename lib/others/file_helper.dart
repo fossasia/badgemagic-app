@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:badgemagic/models/data.dart';
+import 'package:badgemagic/storage/clipart_index.dart';
+import 'package:badgemagic/storage/file_queue.dart';
 import 'package:badgemagic/storage/badge_text_storage.dart';
 import 'package:badgemagic/others/byte_array_utils.dart';
 import 'package:badgemagic/others/clipart_image_processor.dart';
@@ -22,24 +24,46 @@ class FileHelper {
       GetIt.instance<InlineImageProvider>();
   ImageUtils imageUtils = ImageUtils();
 
-  void addToCache(Uint8List imageData, String filename) {
-    int key;
-    if (imageCacheProvider.availableKeys.isNotEmpty) {
-      key = imageCacheProvider.availableKeys.first;
-      imageCacheProvider.availableKeys.remove(key);
-    } else {
-      key = imageCacheProvider.imageCache.length;
-      while (imageCacheProvider.imageCache.containsKey(key)) {
-        key++;
-      }
-    }
+  static final _files = FileQueue();
+  int get _builtins =>
+      imageCacheProvider.imageCache.keys.whereType<int>().length;
 
-    imageCacheProvider.imageCache[[filename, key]] = imageData;
+  /// The picture of a clipart for the text field and the icon list, without
+  /// empty columns left and right. A blank clipart keeps its full size.
+  Future<Uint8List> _clipartImage(List<List<int>> pixels) {
+    final trimmed = ClipartImageProcessor.trimEmptyPadding(pixels);
+    return imageUtils
+        .convert2DListToUint8List(trimmed.isEmpty ? pixels : trimmed);
+  }
+
+  void _cacheClipart(
+      String name, int id, List<List<int>> pixels, Uint8List bytes) {
+    final key = imageCacheProvider.clipartKey(name) ?? [name, id];
+    imageCacheProvider.clipartsCache[name] = pixels;
+    imageCacheProvider.imageCache[key] = bytes;
     imageCacheProvider.notify();
   }
 
-  Future<void> generateClipartCache() async {
-    imageCacheProvider.clipartsCache.clear();
+  Future<bool> _writeClipart(String name, List<List<int>> pixels,
+      {bool editing = false}) async {
+    // Initialization itself queues the library load. Wait outside the queue.
+    if (!imageCacheProvider.isCacheInitialized) {
+      await imageCacheProvider.generateImageCache();
+    }
+    return _files.run(() async {
+      final file = File(await FileStorage.filePath(name));
+      if (editing && !await file.exists()) return false;
+      final bytes = await _clipartImage(pixels);
+      final ids = await ClipartIndex.assign(
+          [...imageCacheProvider.clipartsCache.keys, name], _builtins);
+      await FileStorage.write(name, jsonEncode(pixels));
+      _cacheClipart(name, ids[name]!, pixels, bytes);
+      return true;
+    });
+  }
+
+  Future<Map<String, List<List<int>>>> _readCliparts() async {
+    final cliparts = <String, List<List<int>>>{};
     final directory = await getApplicationDocumentsDirectory();
     final List<FileSystemEntity> files = directory.listSync();
     for (final file in files) {
@@ -56,31 +80,12 @@ class FileHelper {
                 row.any((pixel) => pixel != 0 && pixel != 1))) {
           continue;
         }
-        imageCacheProvider.clipartsCache[file.uri.pathSegments.last] = rows;
+        cliparts[file.uri.pathSegments.last] = rows;
       } catch (e) {
         logger.i('Error loading clipart ${file.path}: $e');
       }
     }
-  }
-
-  void removeFromCache(int key) {
-    if (imageCacheProvider.imageCache.containsKey(key)) {
-      imageCacheProvider.imageCache.remove(key);
-      imageCacheProvider.availableKeys.add(key);
-    }
-  }
-
-  Future<void> _addImageDataToCache(
-      List<List<dynamic>> imageData, String filename) async {
-    final List<List<int>> rows =
-        imageData.map((list) => list.cast<int>()).toList();
-    final List<List<int>> trimmed =
-        ClipartImageProcessor.trimEmptyPadding(rows);
-    // A blank clipart keeps its key, so the keys of later cliparts don't shift.
-    final List<List<int>> intImageData = trimmed.isEmpty ? rows : trimmed;
-    Uint8List imageBytes =
-        await imageUtils.convert2DListToUint8List(intImageData);
-    addToCache(imageBytes, filename);
+    return cliparts;
   }
 
   Future<bool> updateClipart(String filename, List<List<int>> image) async {
@@ -91,47 +96,33 @@ class FileHelper {
       return false;
     }
 
-    logger.d('Updating clipart: $filename');
-    String jsonData = jsonEncode(trimmed);
-
-    final directory = await getApplicationDocumentsDirectory();
-    final filePath = '${directory.path}/$filename';
-
-    logger.d('File path: $filePath');
-
-    final file = File(filePath);
-
-    if (await file.exists()) {
-      logger.d('File found: $filename');
-      await file.writeAsString(jsonData);
-      logger.d('File content updated: $filename');
-    } else {
-      await file.create(recursive: true);
-      await file.writeAsString(jsonData);
-      logger.d('New file created and content written: $filename');
-    }
-    return true;
+    return _writeClipart(filename, trimmed, editing: true);
   }
 
-  Future<void> loadImageCacheFromFiles() async {
-    await generateClipartCache();
-    await getBadgeDataFiles();
-    final directory = await getApplicationDocumentsDirectory();
-    final List<FileSystemEntity> files = directory.listSync();
-
-    files.sort((a, b) {
-      if (a is File && b is File) {
-        return b.lastModifiedSync().compareTo(a.lastModifiedSync());
-      }
-      return 0;
-    });
-
-    for (final file in files.whereType<File>()) {
-      final name = file.uri.pathSegments.last;
-      final image = imageCacheProvider.clipartsCache[name];
-      if (image != null) await _addImageDataToCache(image, name);
-    }
-  }
+  Future<void> loadImageCacheFromFiles() => _files.run(() async {
+        final cliparts = await _readCliparts();
+        await getBadgeDataFiles();
+        final directory = await getApplicationDocumentsDirectory();
+        final names = cliparts.keys.toList();
+        final dates = {
+          for (final name in names)
+            name: File('${directory.path}/$name').lastModifiedSync()
+        };
+        names.sort((a, b) => dates[b]!.compareTo(dates[a]!));
+        final ids = await ClipartIndex.assign(names, _builtins, loading: true);
+        final images = <Object, Uint8List>{};
+        for (final name in names) {
+          images[[name, ids[name]!]] = await _clipartImage(cliparts[name]!);
+        }
+        // Expose a clipart only once its picker entry is ready.
+        imageCacheProvider.clipartsCache
+          ..clear()
+          ..addEntries(names.map((name) => MapEntry(name, cliparts[name])));
+        imageCacheProvider.imageCache
+          ..removeWhere((key, _) => key is List)
+          ..addAll(images);
+        imageCacheProvider.notify();
+      });
 
   Future<bool> saveImage(List<List<bool>> imageData) async {
     List<List<int>> image = List.generate(
@@ -150,20 +141,7 @@ class FileHelper {
       return false;
     }
 
-    String filename = FileStorage.generateUniqueFilename();
-
-    logger.d('Saving image to file: $filename');
-
-    String jsonData = jsonEncode(trimmed);
-
-    logger.d('JSON data: $jsonData');
-
-    await FileStorage.write(filename, jsonData);
-
-    logger.d('Image saved to file: $filename');
-
-    await _addImageDataToCache(trimmed, filename);
-    return true;
+    return _writeClipart(FileStorage.generateUniqueFilename(), trimmed);
   }
 
   Future<dynamic> readFromFile(String filename) async {
@@ -261,6 +239,7 @@ class FileHelper {
       logger.i('Adding new badge to cache: $cacheKey');
       cache.add(MapEntry(cacheKey, jsonData));
     }
+    imageCacheProvider.notify();
   }
 
   Future<void> getBadgeDataFiles() async {
@@ -329,21 +308,14 @@ class FileHelper {
     }
   }
 
-  Future<void> deleteFile(String filename) async {
-    try {
-      final directory = await getApplicationDocumentsDirectory();
-      final filePath = '${directory.path}/$filename';
-      File file = File(filePath);
-      if (await file.exists()) {
-        await file.delete();
-        logger.i('File deleted: $filePath');
-      } else {
-        logger.i('File not found: $filePath');
-      }
-    } catch (e) {
-      logger.i('Error deleting file: $e');
-    }
-  }
+  Future<void> deleteFile(String filename) => _files.run(() async {
+        final file = File(await FileStorage.filePath(filename));
+        if (await file.exists()) await file.delete();
+        if (imageCacheProvider.clipartsCache.containsKey(filename)) {
+          imageCacheProvider.removeFromCache(filename);
+          await ClipartIndex.assign([], _builtins, deleted: filename);
+        }
+      });
 
   Future<bool> renameBadge(String oldFilename, String newName) async {
     try {
@@ -400,11 +372,7 @@ class FileHelper {
 
     String filename = 'data_${safeName}_$timestamp.json';
 
-    logger.d('Saving named clipart to file: $filename');
-
-    String jsonData = jsonEncode(image);
-    await FileStorage.write(filename, jsonData);
-    await _addImageDataToCache(image, filename);
+    await _writeClipart(filename, image);
   }
 
   Future<bool> importBadgeFromJson(Map<String, dynamic> json) async {
@@ -535,14 +503,11 @@ class FileHelper {
       final List<dynamic> decodedData = jsonDecode(content);
 
       if (decodedData.isNotEmpty && decodedData[0] is List) {
-        await FileStorage.write(newFilename, content);
-
         final List<List<dynamic>> imageData = decodedData.cast<List<dynamic>>();
         List<List<int>> intImageData =
             imageData.map((list) => list.cast<int>()).toList();
 
-        await _addImageDataToCache(imageData, newFilename);
-        imageCacheProvider.clipartsCache[newFilename] = intImageData;
+        await _writeClipart(newFilename, intImageData);
 
         logger.d('Clipart imported successfully: $newFilename');
         ToastUtils().showToast('Clipart imported successfully!');

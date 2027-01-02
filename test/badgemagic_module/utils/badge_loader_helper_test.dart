@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:badgemagic/others/file_helper.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -162,7 +163,7 @@ void main() {
       });
     });
 
-    test('startup skips damaged files and loads clipart without changing files',
+    test('startup indexes only valid clipart and preserves the original files',
         () async {
       await withTempDir((dir) async {
         const files = {
@@ -192,7 +193,11 @@ void main() {
         expect(
             provider.imageCache.keys.whereType<List>().map((key) => key.first),
             unorderedEquals(cliparts));
-        expect(dir.listSync().length, files.length);
+        expect(dir.listSync().map((file) => file.uri.pathSegments.last),
+            unorderedEquals([...files.keys, '.clipart-ids']));
+        final index = File('${dir.path}/.clipart-ids');
+        expect(
+            jsonDecode(await index.readAsString()), unorderedEquals(cliparts));
         for (final entry in files.entries) {
           expect(await File('${dir.path}/${entry.key}').readAsString(),
               entry.value);

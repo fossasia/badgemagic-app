@@ -7,6 +7,7 @@ import 'package:badgemagic/view/widgets/save_badge_card.dart';
 import 'package:badgemagic/badge_effect/flash_effect.dart';
 import 'package:badgemagic/others/globals.dart' show scaffoldMessengerKey;
 import 'package:badgemagic/l10n/app_localizations.dart';
+import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/others/localization_service.dart';
 import 'package:badgemagic/providers/animation_badge_provider.dart';
 import 'package:badgemagic/providers/badge_scan_provider.dart';
@@ -266,6 +267,177 @@ void main() {
         hasLength(2));
     expect(find.byType(BadgeClipartPicker), findsOneWidget);
     await closeApp(tester);
+  });
+
+  testWidgets(
+      'Editing a saved clipart refreshes its tile without changing its ID',
+      (tester) async {
+    const name = 'data_heart.json';
+    File('${documents.path}/$name').writeAsStringSync('[[1,0],[0,1]]');
+    await pumpHome(tester);
+    await openPicker(tester);
+    final tile = find
+        .descendant(
+            of: find.byType(BadgeClipartPicker), matching: find.byType(Image))
+        .first;
+    final original = tester.widget<Image>(tile).image as MemoryImage;
+    final key = images.imageCache.keys.whereType<List>().single;
+    const edited = [
+      [0, 1],
+      [1, 0]
+    ];
+
+    final helper = FileHelper();
+    await tester.runAsync(() async {
+      expect(await helper.updateClipart(name, edited), isTrue);
+    });
+    await settle(tester);
+
+    expect(images.clipartsCache[name], edited);
+    expect(images.imageCache.keys.whereType<List>().single, same(key));
+    final updated = tester.widget<Image>(tile).image as MemoryImage;
+    expect(updated.bytes, isNot(orderedEquals(original.bytes)));
+    expect(updated.bytes, same(images.imageCache[key]));
+    await tester.tap(tile);
+    expect(images.getController().text, '<<${key[1]}>>');
+    await closeApp(tester);
+  });
+
+  test('Deleting an icon keeps other placeholders stable in both font modes',
+      () async {
+    final helper = FileHelper();
+    await helper.saveImage([
+      [true]
+    ]);
+    final first = images.imageCache.keys.whereType<List>().single;
+    await helper.saveImageWithName([
+      [true, true]
+    ], 'Second');
+    final second = images.imageCache.keys.whereType<List>().last;
+    images.insertInlineImage(second);
+    final text = images.getController().text;
+    final converter = Converters();
+    final expected = await converter.messageTohex(text, false);
+    expect(expected, isNotEmpty);
+
+    await helper.deleteFile(first.first);
+    images.removeFromCache(first.first);
+    expect(images.imageCache.containsKey(first), isFalse);
+    expect(images.clipartsCache.containsKey(first.first), isFalse);
+    await helper.saveImageWithName([
+      [true]
+    ], 'Third');
+
+    final keys = images.imageCache.keys.whereType<List>();
+    expect(images.clipartsCache.keys,
+        unorderedEquals(keys.map((key) => key.first)));
+    expect(keys, hasLength(2));
+    expect(keys.map((key) => key[1]).toSet(), hasLength(2));
+    expect(images.clipartKey(second.first), same(second));
+    expect(await converter.messageTohex(text, false), expected);
+    GetIt.I<FontProvider>().changeFont('Test');
+    expect(await converter.messageTohex(text, false), expected);
+  });
+
+  test(
+      'saving during startup waits for built-ins and publishes complete entries',
+      () async {
+    final helper = FileHelper();
+    await File('${documents.path}/data_existing.json').writeAsString('[[1]]');
+    var incomplete = false;
+    images.addListener(() {
+      incomplete |= images.clipartsCache.keys
+          .any((key) => images.clipartKey(key) == null);
+    });
+    final loading = images.generateImageCache();
+    expect(
+        await helper.saveImage([
+          [true, true]
+        ]),
+        isTrue);
+    await loading;
+    expect(incomplete, isFalse);
+    expect(images.vectors, isNotEmpty);
+    expect(images.imageCache.keys.whereType<List>().map((key) => key[1]),
+        [images.vectors.length, images.vectors.length + 1]);
+  });
+
+  test('index errors leave existing artwork readable and unchanged', () async {
+    final helper = FileHelper();
+    final artwork = File('${documents.path}/data_existing.json');
+    await artwork.writeAsString('[[1]]');
+    final index = File('${documents.path}/.clipart-ids');
+    await index.writeAsString('{');
+    await helper.loadImageCacheFromFiles();
+    expect(images.clipartKey('data_existing.json'), isNotNull);
+    expect(await index.readAsString(), '{');
+    await index.writeAsString('[null, "data_existing.json"]');
+    await Directory('${index.path}.tmp').create();
+    await File('${documents.path}/data_new.json').writeAsString('[[1,1]]');
+    await helper.loadImageCacheFromFiles();
+    expect(images.imageKeyForIndex(1), ['data_existing.json', 1]);
+    expect(images.imageKeyForIndex(2), ['data_new.json', 2]);
+    expect(await artwork.readAsString(), '[[1]]');
+    expect(await index.readAsString(), '[null, "data_existing.json"]');
+  });
+
+  test('edits, deletion and reload preserve IDs even past 99', () async {
+    final helper = FileHelper();
+    Future<void> restart() async {
+      images.imageCache = {for (var i = 0; i < 99; i++) i: null};
+      images.isCacheInitialized = true;
+      await helper.loadImageCacheFromFiles();
+    }
+
+    final first = File('${documents.path}/data_first.json');
+    final last = File('${documents.path}/data_last.json');
+    await first.writeAsString('[[1]]');
+    await last.writeAsString('[[1,1]]');
+    await last.setLastModified(DateTime(2019));
+    await restart();
+    expect((images.clipartKey('data_first.json') as List).last, 99);
+    final key = images.clipartKey('data_last.json') as List;
+    images.insertInlineImage(key);
+    expect(images.getController().text, '<<100>>');
+    await Future.wait([
+      helper.updateClipart('data_last.json', [
+        [1, 1, 1]
+      ]),
+      FileHelper().updateClipart('data_last.json', [
+        [1, 0, 1]
+      ]),
+    ]);
+    expect(images.clipartsCache['data_last.json'], [
+      [1, 0, 1]
+    ]);
+    await restart();
+    expect(images.imageKeyForIndex(100), ['data_last.json', 100]);
+    final converter = Converters();
+    for (final font in [null, 'Test']) {
+      GetIt.I<FontProvider>().changeFont(font);
+      expect(await converter.messageTohex('<<100>>', false),
+          ['0000000000500000000000']);
+    }
+    await Future.wait<void>([
+      helper.updateClipart('data_last.json', [
+        [1]
+      ]).then((_) {}),
+      FileHelper().deleteFile('data_last.json'),
+    ]);
+    expect(images.imageKeyForIndex(100), isNull);
+    expect(
+        await helper.updateClipart('data_last.json', [
+          [1]
+        ]),
+        isFalse);
+    await helper.saveImage([
+      [true]
+    ]);
+    await restart();
+    expect(images.imageKeyForIndex(100), isNull);
+    expect(images.imageKeyForIndex(101), isNotNull);
+    expect(await last.exists(), isFalse);
+    expect(await first.readAsString(), '[[1]]');
   });
 
   testWidgets('Picker fits on a small screen', (tester) async {

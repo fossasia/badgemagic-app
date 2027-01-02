@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 import 'package:badgemagic/others/byte_array_utils.dart';
 import 'package:badgemagic/others/clipart_image_processor.dart';
 import 'package:badgemagic/others/data_to_bytearray_converter.dart';
-import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/others/image_utils.dart';
 import 'package:badgemagic/providers/font_provider.dart';
 import 'package:badgemagic/providers/inline_image_provider.dart';
@@ -21,7 +20,6 @@ class Converters {
       GetIt.instance.get<InlineImageProvider>();
   DataToByteArrayConverter converter = DataToByteArrayConverter();
   ImageUtils imageUtils = ImageUtils();
-  FileHelper fileHelper = FileHelper();
 
   static final Map<String, List<List<bool>>> _characterCache = {};
 
@@ -197,14 +195,16 @@ class Converters {
       String currentText = '';
       int i = 0;
       while (i < text.length) {
-        if (text[i] == '<' && i + 5 < text.length && text[i + 5] == '>') {
+        final image =
+            InlineImageProvider.placeholderPattern.matchAsPrefix(text, i);
+        if (image != null) {
           if (currentText.isNotEmpty) {
             segments.add({'type': 'text', 'content': currentText});
             currentText = '';
           }
-          segments.add(
-              {'type': 'image', 'index': int.parse(text[i + 2] + text[i + 3])});
-          i += 6;
+          final index = int.tryParse(image[1]!);
+          if (index != null) segments.add({'type': 'image', 'index': index});
+          i = image.end;
         } else if (text[i] == '|') {
           if (currentText.trim().isNotEmpty) {
             segments.add({'type': 'text', 'content': currentText.trim()});
@@ -254,19 +254,13 @@ class Converters {
           }
         } else if (segment['type'] == 'image') {
           int index = segment['index'];
-          var key = controllerData.imageCache.keys.toList()[index];
-          List<List<int>> imageData;
-          if (key is List) {
-            String filename = key[0];
-            List<dynamic>? decodedData =
-                await fileHelper.readFromFile(filename);
-            final List<List<dynamic>> image =
-                decodedData!.cast<List<dynamic>>();
-            imageData = image.map((list) => list.cast<int>()).toList();
-          } else {
-            imageData = await imageUtils
-                .generateLedHexMatrix(controllerData.vectors[index]);
-          }
+          final key = controllerData.imageKeyForIndex(index);
+          if (key == null) continue;
+          final imageData = key is List
+              ? controllerData.clipartPixels(key)
+              : await imageUtils
+                  .generateLedHexMatrix(controllerData.vectors[index]);
+          if (imageData == null) continue;
           final clipartMatrix = _buildClipartMatrix(imageData);
           if (clipartMatrix.isEmpty) continue;
           for (int row = 0; row < 11; row++) {
@@ -361,14 +355,16 @@ class Converters {
 
     int i = 0;
     while (i < text.length) {
-      if (text[i] == '<' && i + 5 < text.length && text[i + 5] == '>') {
+      final image =
+          InlineImageProvider.placeholderPattern.matchAsPrefix(text, i);
+      if (image != null) {
         if (currentText.isNotEmpty) {
           segments.add({'type': 'text', 'content': currentText});
           currentText = '';
         }
-        segments.add(
-            {'type': 'image', 'index': int.parse(text[i + 2] + text[i + 3])});
-        i += 6;
+        final index = int.tryParse(image[1]!);
+        if (index != null) segments.add({'type': 'image', 'index': index});
+        i = image.end;
       } else if (text[i] == '|') {
         if (currentText.trim().isNotEmpty) {
           segments.add({'type': 'text', 'content': currentText.trim()});
@@ -414,22 +410,13 @@ class Converters {
         }
       } else if (segment['type'] == 'image') {
         int index = segment['index'];
-        final key = controllerData.imageCache.keys.firstWhere(
-          (cacheKey) =>
-              cacheKey == index ||
-              (cacheKey is List && cacheKey.length > 1 && cacheKey[1] == index),
-          orElse: () => index,
-        );
-        List<List<int>> imageData;
-        if (key is List) {
-          String filename = key[0];
-          List<dynamic>? decodedData = await fileHelper.readFromFile(filename);
-          final List<List<dynamic>> image = decodedData!.cast<List<dynamic>>();
-          imageData = image.map((list) => list.cast<int>()).toList();
-        } else {
-          imageData = await imageUtils
-              .generateLedHexMatrix(controllerData.vectors[index]);
-        }
+        final key = controllerData.imageKeyForIndex(index);
+        if (key == null) continue;
+        final imageData = key is List
+            ? controllerData.clipartPixels(key)
+            : await imageUtils
+                .generateLedHexMatrix(controllerData.vectors[index]);
+        if (imageData == null) continue;
         final clipartMatrix = _buildClipartMatrix(imageData);
         if (clipartMatrix.isEmpty) continue;
         for (int row = 0; row < 11; row++) {

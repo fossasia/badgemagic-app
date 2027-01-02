@@ -30,7 +30,7 @@ void main() {
     tempDir = await Directory.systemTemp.createTemp('badgemagic_clipart_test_');
     oldProvider = PathProviderPlatform.instance;
     PathProviderPlatform.instance = _FakePathProvider(tempDir.path);
-    images = InlineImageProvider();
+    images = InlineImageProvider()..isCacheInitialized = true;
     GetIt.I.registerSingleton<InlineImageProvider>(images);
   });
 
@@ -49,7 +49,10 @@ void main() {
   test('a new named clipart is saved without its empty side columns', () async {
     await FileHelper().saveImageWithName(canvas, 'bar');
 
-    final file = tempDir.listSync().whereType<File>().single;
+    final file = tempDir
+        .listSync()
+        .whereType<File>()
+        .singleWhere((file) => file.path.endsWith('.json'));
     final rows = jsonDecode(await file.readAsString()) as List;
     expect(rows, List.filled(11, [1, 1, 1]));
     expect(await cachedImageWidth(), 3);
@@ -67,7 +70,7 @@ void main() {
     expect(await cachedImageWidth(), 3);
   });
 
-  test('a blank clipart still takes a key', () async {
+  test('a blank clipart can still be loaded', () async {
     final blank = List.generate(11, (_) => List.filled(44, 0));
     File('${tempDir.path}/data_blank_1.json')
         .writeAsStringSync(jsonEncode(blank));
