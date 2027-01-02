@@ -1,9 +1,11 @@
+import 'package:badgemagic/models/badge_brightness.dart';
 import 'package:badgemagic/models/data.dart';
 import 'package:badgemagic/others/byte_array_utils.dart';
 
 class DataToByteArrayConverter {
   var maxMessages = 8;
-  var packetStart = "77616E670000";
+  // "wang" followed by 0x00. Byte 5, the brightness, comes next.
+  var packetStart = "77616E6700";
   var packetByteSize = 16;
 
   final Map<String, String> charCodes = {
@@ -176,11 +178,12 @@ class DataToByteArrayConverter {
     'ž': "00002810FE8C183062FE00"
   };
 
-  List<List<int>> convert(Data data) {
+  List<List<int>> convert(Data data,
+      {BadgeBrightness brightness = BadgeBrightness.full}) {
     assert(data.messages.length <= maxMessages, "Max messages=$maxMessages");
 
     String message =
-        ("$packetStart${getFlash(data)}${getMarquee(data)}${getOptions(data)}${getSizes(data)}000000000000${getTime(DateTime.now())}0000000000000000000000000000000000000000${getMessage(data)}");
+        ("$packetStart${getBrightness(brightness)}${getFlash(data)}${getMarquee(data)}${getOptions(data)}${getSizes(data)}000000000000${getTime(DateTime.now())}0000000000000000000000000000000000000000${getMessage(data)}");
     int length = message.length;
     message += fillZeros(length);
     List<String> chunks = [];
@@ -195,6 +198,10 @@ class DataToByteArrayConverter {
       ans.add(hexStringToByteArray(chunks[x]));
     }
     return ans;
+  }
+
+  String getBrightness(BadgeBrightness brightness) {
+    return toHex([brightness.headerValue]);
   }
 
   String getFlash(Data data) {

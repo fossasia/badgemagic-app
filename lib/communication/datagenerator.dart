@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:badgemagic/models/data.dart';
+import 'package:badgemagic/storage/badge_brightness_storage.dart';
 import 'package:badgemagic/others/data_to_bytearray_converter.dart';
 import 'package:badgemagic/others/file_helper.dart';
 import 'package:badgemagic/providers/badge_message_provider.dart';
@@ -56,7 +57,8 @@ class DataTransferManager {
   DataTransferManager(this.data);
 
   Future<List<List<int>>> generateDataChunk() async {
-    return converter.convert(data);
+    final brightness = await BadgeBrightnessStorage.load();
+    return converter.convert(data, brightness: brightness);
   }
 
   /// Helper to clear the currently connected device.
@@ -75,7 +77,9 @@ class RawDataTransferManager extends DataTransferManager {
 
   @override
   Future<List<List<int>>> generateDataChunk() async {
-    List<List<int>> textChunks = await converter.convert(textData);
+    final brightness = await BadgeBrightnessStorage.load();
+    List<List<int>> textChunks =
+        converter.convert(textData, brightness: brightness);
 
     List<String> pinHex = pin.codeUnits
         .map((char) => char.toRadixString(16).padLeft(2, '0'))
