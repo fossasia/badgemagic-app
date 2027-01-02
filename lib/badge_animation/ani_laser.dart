@@ -9,13 +9,13 @@ class LaserAnimation extends BadgeAnimation {
 
     int framesCount = (newWidth / badgeWidth).ceil();
 
-    int currentFrame = (animationIndex ~/ badgeWidth) % framesCount;
+    var totalAnimationLength = badgeWidth * 2;
+    int currentFrame = (animationIndex ~/ totalAnimationLength) % framesCount;
 
     int startCol = currentFrame * badgeWidth;
 
     int horizontalOffset = (badgeWidth - newWidth).clamp(0, badgeWidth) ~/ 2;
 
-    var totalAnimationLength = badgeWidth * 2;
     int frame = animationIndex % totalAnimationLength;
     var firstHalf = frame < badgeWidth;
     var secondHalf = frame >= badgeWidth;
