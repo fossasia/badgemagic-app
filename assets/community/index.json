@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "designs": [
+    {"id": "eyes", "name": "Blinking Eyes", "file": "designs/eyes/eyes.png", "author": "marcoag", "license": "Apache-2.0", "speed": 5},
+    {"id": "nyan-cat", "name": "Nyan Cat", "file": "designs/nyan-cat/nyan-cat.png", "author": "marcoag", "license": "Apache-2.0", "speed": 8},
+    {"id": "nyan-cat-rainbow", "name": "Rainbow Nyan Cat", "file": "designs/nyan-cat/nyan-cat-rainbow.png", "author": "marcoag", "license": "Apache-2.0", "speed": 3},
+    {"id": "digital-rain-6", "name": "Digital Rain (short)", "file": "designs/rain/digital-rain-6.png", "author": "marcoag", "license": "Apache-2.0", "speed": 5},
+    {"id": "digital-rain-42", "name": "Digital Rain (three speeds)", "file": "designs/rain/digital-rain-42.png", "author": "marcoag", "license": "Apache-2.0", "speed": 5},
+    {"id": "digital-rain", "name": "Digital Rain", "file": "designs/rain/digital-rain.png", "author": "marcoag", "license": "Apache-2.0", "speed": 5},
+    {"id": "digital-rain-long", "name": "Digital Rain (long)", "file": "designs/rain/digital-rain-long.png", "author": "marcoag", "license": "Apache-2.0", "speed": 5},
+    {"id": "jellyfish", "name": "Jellyfish", "file": "designs/jellyfish/jellyfish.png", "author": "marcoag", "license": "Apache-2.0", "speed": 3},
+    {"id": "jellyfish-vertical-6", "name": "Vertical Jellyfish (short)", "file": "designs/jellyfish/jellyfish-vertical-6.png", "author": "marcoag", "license": "Apache-2.0", "speed": 3},
+    {"id": "jellyfish-vertical", "name": "Vertical Jellyfish", "file": "designs/jellyfish/jellyfish-vertical.png", "author": "marcoag", "license": "Apache-2.0", "speed": 3},
+    {"id": "life-glider-gun", "name": "Glider Gun", "file": "designs/game-of-life/life-glider-gun.png", "author": "marcoag", "license": "Apache-2.0", "speed": 5},
+    {"id": "life-glider-gun-long", "name": "Glider Gun (long)", "file": "designs/game-of-life/life-glider-gun-long.png", "author": "marcoag", "license": "Apache-2.0", "speed": 5},
+    {"id": "life-gliders", "name": "Gliders", "file": "designs/game-of-life/life-gliders.png", "author": "marcoag", "license": "Apache-2.0", "speed": 5},
+    {"id": "life-gliders-long", "name": "Gliders (long)", "file": "designs/game-of-life/life-gliders-long.png", "author": "marcoag", "license": "Apache-2.0", "speed": 5},
+    {"id": "life-spaceships", "name": "Spaceships", "file": "designs/game-of-life/life-spaceships.png", "author": "marcoag", "license": "Apache-2.0", "speed": 5},
+    {"id": "life-spaceships-long", "name": "Spaceships (long)", "file": "designs/game-of-life/life-spaceships-long.png", "author": "marcoag", "license": "Apache-2.0", "speed": 5}
+  ]
+}
