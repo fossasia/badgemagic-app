@@ -190,6 +190,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
             version: version,
             date: updateInfo['date'] as String? ?? '',
             downloadUrl: updateInfo['downloadUrl'] as String? ?? '',
+            hasOtaFirmware: updateInfo['hasOtaFirmware'] == true,
           );
         },
       );

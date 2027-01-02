@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter/services.dart';
 import 'package:universal_ble/universal_ble.dart';
 
+import '../models/hardware_variant.dart';
 import '../others/byte_array_utils.dart';
 
 enum ActiveSlot {
@@ -194,23 +195,17 @@ class FirmwareUpdateService {
   Future<Uint8List> downloadFirmwareBinaryFromRemote({
     required ActiveSlot activeSlot,
     required List<dynamic> releaseAssets,
+    required HardwareVariant hardwareVariant,
   }) async {
     final targetSlot = targetSlotFor(activeSlot);
-    final String slotTag = targetSlot == ActiveSlot.slotA ? 'SlotA' : 'SlotB';
-    final String expectedFileName = 'badgemagic-ch582-usb-c-4key_$slotTag.bin';
+    final String slot = targetSlot == ActiveSlot.slotA ? 'A' : 'B';
+    final String expectedFileName = hardwareVariant.otaAssetName(slot);
 
     logger.i(
       'OTA: active=${slotName(activeSlot)} -> looking for target=${slotName(targetSlot)} remote asset: $expectedFileName',
     );
 
-    dynamic targetAsset;
-    for (final asset in releaseAssets) {
-      final name = (asset['name'] as String? ?? '').trim();
-      if (name.toLowerCase() == expectedFileName.toLowerCase()) {
-        targetAsset = asset;
-        break;
-      }
-    }
+    final targetAsset = hardwareVariant.findOtaAsset(releaseAssets, slot);
 
     if (targetAsset == null) {
       throw Exception(
@@ -434,7 +429,7 @@ class FirmwareUpdateService {
   Future<void> executeFirmwareUpdate({
     required String deviceId,
     required List<dynamic> releaseAssets,
-    required String hardwareVariant,
+    required HardwareVariant hardwareVariant,
     required bool isTest,
     Function(double progress)? onProgress,
   }) async {
@@ -495,6 +490,7 @@ class FirmwareUpdateService {
         firmware = await downloadFirmwareBinaryFromRemote(
           activeSlot: activeSlot,
           releaseAssets: releaseAssets,
+          hardwareVariant: hardwareVariant,
         );
       }
 

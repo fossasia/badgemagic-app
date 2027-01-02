@@ -622,8 +622,10 @@ class SettingsScreenState extends State<SettingsScreen> {
                     setState(() {
                       _developerMode = value;
                       if (value) {
-                        viaUSB = (Platform.isAndroid || Platform.isLinux);
-                        viaBLE = true;
+                        viaUSB = (Platform.isAndroid || Platform.isLinux) &&
+                            _availableUpdate?['hasUsbFirmware'] != false;
+                        viaBLE = _testerBleMode ||
+                            _availableUpdate?['hasOtaFirmware'] != false;
                       } else if (_availableUpdate != null) {
                         viaUSB = (Platform.isAndroid || Platform.isLinux) &&
                             (_availableUpdate!['hasUsbFirmware'] == true);
@@ -951,7 +953,7 @@ class SettingsScreenState extends State<SettingsScreen> {
       await _updateService.executeFirmwareUpdate(
         deviceId: device.deviceId,
         releaseAssets: _availableUpdate!['assets'] ?? [],
-        hardwareVariant: 'usb-c_4key',
+        hardwareVariant: _selectedHardwareVariant!,
         isTest: _testerBleMode,
         onProgress: (progress) {
           if (isCancelled) return;

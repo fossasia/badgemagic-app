@@ -21,6 +21,7 @@ class FirmwareUpdateDialog extends StatefulWidget {
   final List<dynamic> releaseAssets;
   final FirmwareUpdateService service;
   final String downloadUrl;
+  final bool hasOtaFirmware;
 
   const FirmwareUpdateDialog({
     super.key,
@@ -29,6 +30,7 @@ class FirmwareUpdateDialog extends StatefulWidget {
     required this.releaseAssets,
     required this.service,
     required this.downloadUrl,
+    required this.hasOtaFirmware,
   });
 
   @override
@@ -285,7 +287,8 @@ class _FirmwareUpdateDialogState extends State<FirmwareUpdateDialog> {
             },
             child: Text(l10n.laterButton),
           ),
-          if (Platform.isAndroid || Platform.isLinux)
+          if ((Platform.isAndroid || Platform.isLinux) &&
+              widget.downloadUrl.isNotEmpty)
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.red,
@@ -295,20 +298,21 @@ class _FirmwareUpdateDialogState extends State<FirmwareUpdateDialog> {
               onPressed: _startUsbFlash,
               label: Text(l10n.flashViaUsb),
             ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
+          if (widget.hasOtaFirmware)
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () async {
+                if (_dontRemindAgain) {
+                  await _skipVersionPermanently(widget.version);
+                }
+                Navigator.of(context).pop();
+                Navigator.pushNamed(context, '/settings');
+              },
+              child: Text(l10n.flashViaBLE),
             ),
-            onPressed: () async {
-              if (_dontRemindAgain) {
-                await _skipVersionPermanently(widget.version);
-              }
-              Navigator.of(context).pop();
-              Navigator.pushNamed(context, '/settings');
-            },
-            child: Text(l10n.flashViaBLE),
-          ),
         ],
       ],
     );
