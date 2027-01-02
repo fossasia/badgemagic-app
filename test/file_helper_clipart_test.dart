@@ -70,6 +70,19 @@ void main() {
     expect(await cachedImageWidth(), 3);
   });
 
+  test('an edited clipart keeps its place on the canvas', () async {
+    final file = File('${tempDir.path}/data_bar_1.json')
+      ..writeAsStringSync(jsonEncode(rows));
+    final moved = [
+      for (final row in rows) [0, ...row.take(43)]
+    ];
+
+    expect(await FileHelper().updateClipart('data_bar_1.json', moved), isTrue);
+
+    expect(jsonDecode(await file.readAsString()), moved);
+    expect(await cachedImageWidth(), 3);
+  });
+
   test('a blank clipart can still be loaded', () async {
     final blank = List.generate(11, (_) => List.filled(44, 0));
     File('${tempDir.path}/data_blank_1.json')

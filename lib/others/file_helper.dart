@@ -89,14 +89,12 @@ class FileHelper {
   }
 
   Future<bool> updateClipart(String filename, List<List<int>> image) async {
-    final List<List<int>> trimmed =
-        ClipartImageProcessor.trimEmptyPadding(image);
-    if (trimmed.isEmpty) {
-      logger.i('Skipping save: clipart is empty after trimming');
+    if (ClipartImageProcessor.trimEmptyPadding(image).isEmpty) {
+      logger.i('Skipping save: clipart is empty');
       return false;
     }
 
-    return _writeClipart(filename, trimmed, editing: true);
+    return _writeClipart(filename, image, editing: true);
   }
 
   Future<void> loadImageCacheFromFiles() => _files.run(() async {
