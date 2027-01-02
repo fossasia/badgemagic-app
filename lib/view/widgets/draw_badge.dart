@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:badgemagic/others/draw_shapes.dart';
 import 'package:badgemagic/providers/draw_badge_provider.dart';
 import 'package:badgemagic/view/widgets/badge_paint.dart';
 import 'package:badgemagic/utils/badge_utils.dart';
@@ -102,17 +103,13 @@ class _BMBadgeState extends State<BMBadge> {
         dragStart = localPosition;
         break;
       case DrawShape.square:
-        int size = ((end.x - start.x).abs() + (end.y - start.y).abs()) ~/ 2;
-        _drawSquare(start.x, start.y, size, preview: true);
+        _previewCells(squareCells(_cell(start), _cell(end)));
         break;
       case DrawShape.rectangle:
-        int w = (end.y - start.y).abs() ~/ 2;
-        int h = (end.x - start.x).abs() ~/ 2;
-        _drawRectangle(start.x, start.y, h, w, preview: true);
+        _previewCells(rectangleCells(_cell(start), _cell(end)));
         break;
       case DrawShape.circle:
-        int radius = ((end.x - start.x).abs() + (end.y - start.y).abs()) ~/ 2;
-        _drawCircle(start.x, start.y, radius, preview: true);
+        _previewCells(circleCells(_cell(start), _cell(end)));
         break;
       case DrawShape.triangle:
         int height = (end.x - start.x).abs();
@@ -153,32 +150,13 @@ class _BMBadgeState extends State<BMBadge> {
     }
   }
 
-  void _drawSquare(int row, int col, int radius, {bool preview = false}) {
-    for (int i = -radius; i <= radius; i++) {
-      for (int j = -radius; j <= radius; j++) {
-        drawProvider.setCell(row + i, col + j, drawProvider.getIsDrawing(),
-            preview: preview);
-      }
-    }
-  }
+  GridCell _cell(({int x, int y}) position) =>
+      (row: position.x, col: position.y);
 
-  void _drawRectangle(int row, int col, int h, int w, {bool preview = false}) {
-    for (int i = -h; i <= h; i++) {
-      for (int j = -w; j <= w; j++) {
-        drawProvider.setCell(row + i, col + j, drawProvider.getIsDrawing(),
-            preview: preview);
-      }
-    }
-  }
-
-  void _drawCircle(int row, int col, int radius, {bool preview = false}) {
-    for (int i = -radius; i <= radius; i++) {
-      for (int j = -radius; j <= radius; j++) {
-        if ((i * i + j * j) <= radius * radius) {
-          drawProvider.setCell(row + i, col + j, drawProvider.getIsDrawing(),
-              preview: preview);
-        }
-      }
+  void _previewCells(Iterable<GridCell> cells) {
+    for (final cell in cells) {
+      drawProvider.setCell(cell.row, cell.col, drawProvider.getIsDrawing(),
+          preview: true);
     }
   }
 
