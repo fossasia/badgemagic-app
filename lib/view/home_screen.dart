@@ -905,6 +905,9 @@ class _BadgeEditorState extends State<_BadgeEditor>
         fail(l10n.couldNotGenerateAnimationData);
         return;
       }
+    } else if (inlineImageController.text.trim().isEmpty) {
+      fail(l10n.pleaseEnterMessage);
+      return;
     } else {
       generatedData = await animationProvider.generateLegacyPayload(
         text: inlineImageController.text,
@@ -915,7 +918,7 @@ class _BadgeEditorState extends State<_BadgeEditor>
         badgeData: badgeData,
       );
       if (generatedData == null || generatedData.isEmpty) {
-        fail(l10n.pleaseEnterMessage);
+        fail(l10n.couldNotGenerateAnimationData);
         return;
       }
     }
