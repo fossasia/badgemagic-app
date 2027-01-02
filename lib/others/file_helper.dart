@@ -365,8 +365,6 @@ class FileHelper {
       }
     }
 
-    image = ClipartImageProcessor.trimEmptyPadding(image);
-
     String safeName = customName.replaceAll(RegExp(r'[^a-zA-Z0-9_]'), '_');
     String timestamp = DateTime.now().millisecondsSinceEpoch.toString();
 

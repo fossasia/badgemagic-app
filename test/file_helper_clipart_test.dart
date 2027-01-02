@@ -25,6 +25,9 @@ void main() {
   // A 3 columns wide drawing in the middle of the 44x11 canvas.
   final canvas = List.generate(
       11, (_) => List.generate(44, (column) => column >= 20 && column < 23));
+  final rows = [
+    for (final row in canvas) [for (final lit in row) lit ? 1 : 0]
+  ];
 
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('badgemagic_clipart_test_');
@@ -46,23 +49,20 @@ void main() {
     return (await codec.getNextFrame()).image.width;
   }
 
-  test('a new named clipart is saved without its empty side columns', () async {
+  test('a new named clipart is shown without its empty side columns', () async {
     await FileHelper().saveImageWithName(canvas, 'bar');
 
+    // The file keeps the whole canvas, so editing shows the drawing in place.
     final file = tempDir
         .listSync()
         .whereType<File>()
         .singleWhere((file) => file.path.endsWith('.json'));
-    final rows = jsonDecode(await file.readAsString()) as List;
-    expect(rows, List.filled(11, [1, 1, 1]));
+    expect(jsonDecode(await file.readAsString()), rows);
     expect(await cachedImageWidth(), 3);
   });
 
   test('a clipart saved with empty side columns is shown without them',
       () async {
-    final rows = [
-      for (final row in canvas) [for (final lit in row) lit ? 1 : 0]
-    ];
     File('${tempDir.path}/data_bar_1.json').writeAsStringSync(jsonEncode(rows));
 
     await FileHelper().loadImageCacheFromFiles();
@@ -78,5 +78,6 @@ void main() {
     await FileHelper().loadImageCacheFromFiles();
 
     expect(images.imageCache.keys.single, ['data_blank_1.json', 0]);
+    expect(await cachedImageWidth(), 44);
   });
 }
