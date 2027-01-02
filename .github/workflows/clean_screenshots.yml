@@ -19,14 +19,24 @@ jobs:
             
       - name: Delete screenshots from closed PRs
         run: |
-          open_prs=$(gh pr list --state open --json number -q '.[].number')
+          open_prs=$(gh api --paginate 'repos/{owner}/{repo}/pulls?state=open&per_page=100' --jq '.[].number')
+
+          declare -A states
+          for pr_num in $open_prs; do
+            states[$pr_num]=open
+          done
 
           for file in *.png; do
-            pr_num=$(echo "$file" | cut -d'_' -f1)
-            if ! echo "$open_prs" | grep -qw "$pr_num"; then
-                rm "$file"
-                fi
-            done
+            [[ $file =~ ^([0-9]+)_ ]] || continue
+            pr_num=${BASH_REMATCH[1]}
+            # A PR can slip between pages while the list changes.
+            if [[ -z ${states[$pr_num]:-} ]]; then
+              states[$pr_num]=$(gh api "repos/{owner}/{repo}/pulls/$pr_num" --jq '.state')
+            fi
+            if [[ ${states[$pr_num]} == closed ]]; then
+              rm -- "$file"
+            fi
+          done
             
       - name: Commit and push changes
         run: |
