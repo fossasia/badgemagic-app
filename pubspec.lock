@@ -427,10 +427,10 @@ packages:
     dependency: "direct main"
     description:
       name: hid_tool
-      sha256: "0ca5a58e5c0dad217c85a7f6044e0437272e3245d50bf1d3dba42d97f52f9ea0"
+      sha256: "7b367d3a72276335e0dda9bac9530ebcd55e5f39999a721c9fe50a4a819078fc"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.7"
+    version: "0.1.9"
   hooks:
     dependency: transitive
     description:
