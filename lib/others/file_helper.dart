@@ -19,6 +19,16 @@ import 'package:get_it/get_it.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+/// The name given when a clipart was saved, read from its file name
+/// `data_<name>_<timestamp>.json`, or null if it was saved without a name.
+String? clipartNameFromFileName(String fileName) {
+  if (!fileName.startsWith('data_')) return null;
+  final namePart = fileName.substring(5);
+  final lastUnderscore = namePart.lastIndexOf('_');
+  if (lastUnderscore <= 0) return null;
+  return namePart.substring(0, lastUnderscore);
+}
+
 class FileHelper {
   final InlineImageProvider imageCacheProvider =
       GetIt.instance<InlineImageProvider>();
@@ -521,19 +531,8 @@ class FileHelper {
 
       File file = File(filePath);
       if (await file.exists()) {
-        String cleanName = 'BadgeMagic_Clipart';
-
-        if (filename.startsWith('data_')) {
-          String namePart = filename.substring(5);
-          int lastUnderscore = namePart.lastIndexOf('_');
-
-          if (lastUnderscore != -1) {
-            String extractedName = namePart.substring(0, lastUnderscore);
-            if (extractedName.isNotEmpty) {
-              cleanName = extractedName;
-            }
-          }
-        }
+        String cleanName =
+            clipartNameFromFileName(filename) ?? 'BadgeMagic_Clipart';
 
         String cleanFilename = '$cleanName.json';
 

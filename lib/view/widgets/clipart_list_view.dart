@@ -43,6 +43,7 @@ class SavedClipartListView extends StatelessWidget {
 
         final Future<Uint8List?> image =
             imageUtils.convert2DListToUint8List(imageData);
+        final String? name = clipartNameFromFileName(fileName);
 
         return Container(
           margin: EdgeInsets.only(bottom: 12.h),
@@ -82,6 +83,20 @@ class SavedClipartListView extends StatelessWidget {
                   },
                 ),
               ),
+              if (name != null) ...[
+                SizedBox(height: 8.h),
+                Text(
+                  name.replaceAll('_', ' '),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14.sp,
+                    fontWeight: FontWeight.w600,
+                    color: colorOnSurface,
+                  ),
+                ),
+              ],
               SizedBox(height: 12.h),
               Wrap(
                 alignment: WrapAlignment.center,
